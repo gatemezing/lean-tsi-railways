@@ -1,17 +1,20 @@
 import LeanTsiRailways.Register
+import LeanTsiRailways.Related
 import LeanTsiRailways.Specs.Tel
 
 /-!
   # Export for the web site
 
-  `LeanTsiRailways.Export`: the register and the results of its checks as JSON, printed by
-  `lake exe tsi-export` and read by `tools/build_site.py`.  The site therefore shows the same
-  data the theorems are about, not a copy of it.
+  `LeanTsiRailways.Export`: the register, the related acts, the dates and layout of the TEL TSI,
+  the results of the checks, and every source with the words it quotes, as JSON.  Printed by
+  `lake exe tsi-export`, read by `tools/build_site.py` (the site) and `tools/verify_sources.py`
+  (which checks each quote against its file).  Both therefore use the very data the theorems are
+  about, not a copy of it.
 -/
 
 namespace LeanTsiRailways.Export
 
-open LeanTsiRailways.Core LeanTsiRailways.Register
+open LeanTsiRailways.Core LeanTsiRailways.Register LeanTsiRailways.Related
 
 /-- Minimal JSON values. -/
 inductive J where
@@ -59,11 +62,63 @@ def actJ (a : ActId) : J :=
 
 def evidenceName : Evidence → String
   | .primaryText => "primaryText"
+  | .consolidatedText => "consolidatedText"
   | .officialTitle => "officialTitle"
   | .reported => "reported"
 
 def sourceJ (s : Source) : J :=
-  .obj [("url", .str s.url), ("evidence", .str (evidenceName s.evidence)), ("note", .str s.note)]
+  .obj [("url", .str s.url), ("evidence", .str (evidenceName s.evidence)), ("note", .str s.note),
+        ("file", .str s.file), ("quote", .str s.quote)]
+
+def fileJ (f : SourceFile) : J :=
+  .obj [("name", .str f.name), ("describes", .str f.describes), ("eli", .str f.eli),
+        ("evidence", .str (evidenceName f.evidence))]
+
+def relatedJ (r : RelatedAct) : J :=
+  .obj [("name", .str r.name), ("act", actJ r.act), ("adopted", .str r.adopted.iso),
+        ("relation", .str r.relation), ("amends", .arr (r.amends.map actJ)),
+        ("repeals", .arr (r.repeals.map actJ)), ("amendedBy", .arr (r.amendedBy.map actJ)),
+        ("sources", .arr (r.sources.map sourceJ))]
+
+def targetLabel : Target → String
+  | .article n => s!"Article {n}"
+  | .paragraph n k => s!"Article {n}({k})"
+  | .point p => s!"Annex, point {p.render}"
+  | .appendix a => s!"Appendix {a}"
+  | .index i => s!"index [{i}]"
+
+def datedJ (d : Specs.Tel.Dated) : J :=
+  .obj [("place", .str d.place), ("date", .str d.date.iso),
+        ("provisions", .arr (d.provisions.map fun t => .str (targetLabel t))),
+        ("quote", .str d.source.quote)]
+
+def locLabel : Loc → String
+  | .preamble => "preamble"
+  | .article n => s!"Article {n}"
+  | .point p => s!"Annex, point {p.render}"
+  | .appendix a => s!"Appendix {a}"
+
+/-- The TEL TSI: dates, and what the layout checks find. -/
+def telJ : J :=
+  let t := Specs.Tel.Text.text
+  .obj [("published", .str Specs.Tel.published.iso),
+        ("entryIntoForce", .str Specs.Tel.entryIntoForce.iso),
+        ("application", .arr (Specs.Tel.application.map datedJ)),
+        ("deadlines", .arr (Specs.Tel.deadlines.map datedJ)),
+        ("layout", .obj [
+          ("articles", .num t.articles.length), ("points", .num t.points.length),
+          ("appendices", .num t.appendices.length), ("indexes", .num t.indexes.length),
+          ("tocEntries", .num t.toc.length), ("references", .num t.refs.length),
+          ("dangling", .arr (t.dangling.map fun r =>
+            .obj [("from", .str (locLabel r.src)), ("to", .str (targetLabel r.target))])),
+          ("orphans", .num t.orphans.length), ("numberingGaps", .num t.siblingGaps.length),
+          ("duplicates", .num t.duplicatePoints.length),
+          ("tocMismatches", .num (t.tocMissing.length + t.tocExtra.length +
+            t.tocHeadingMismatches.length + t.tocPageMismatches.length))])]
+
+/-- Every source quoted anywhere, for `tools/verify_sources.py`. -/
+def allSources : List Source :=
+  register.flatMap (·.sources) ++ related.flatMap (·.sources) ++ Specs.Tel.sources
 
 def entryJ (e : TsiAct) : J :=
   .obj [("tsi", .str e.tsi.abbrev), ("subject", .str e.tsi.subject), ("act", actJ e.act),
@@ -83,14 +138,27 @@ def checks : List (String × String × Bool) :=
       "Every recorded date of adoption exists and has the year in the act's number", datesValid),
     ("LeanTsiRailways.Register.titles_consistent",
       "Every recorded title agrees with the act's number, date and repeals", titlesConsistent),
-    ("LeanTsiRailways.Register.one_act_per_tsi", "One act in force per TSI", oneActPerTsi) ]
+    ("LeanTsiRailways.Register.one_act_per_tsi", "One act in force per TSI", oneActPerTsi),
+    ("LeanTsiRailways.Register.all_quoted",
+      "Every act's number, date of adoption, title and repeals are in words read in the Official Journal",
+      allQuoted),
+    ("LeanTsiRailways.Register.quotes_filed",
+      "Every source read names a file in sources/ and quotes the words read", quotesFiled) ]
 
 def siteData : J :=
   .obj [("register", .arr (register.map entryJ)),
         ("inForce", .arr (inForce.map fun e => .str e.tsi.abbrev)),
         ("evidence", .obj [("primaryText", .num (evidenceCount .primaryText)),
+                           ("consolidatedText", .num (evidenceCount .consolidatedText)),
                            ("officialTitle", .num (evidenceCount .officialTitle)),
                            ("reported", .num (evidenceCount .reported))]),
+        ("amendmentsQuoted", .arr (register.flatMap fun e =>
+          (e.amendedBy.filter (e.amendmentQuoted ·)).map fun a =>
+            .obj [("tsi", .str e.tsi.abbrev), ("act", .str a.shortCitation)])),
+        ("related", .arr (related.map relatedJ)),
+        ("tel", telJ),
+        ("files", .arr (sourceFiles.map fileJ)),
+        ("sources", .arr (allSources.eraseDups.map sourceJ)),
         ("checks", .arr (checks.map fun (n, d, b) =>
           .obj [("theorem", .str n), ("statement", .str d), ("holds", .bool b)]))]
 

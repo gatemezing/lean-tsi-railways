@@ -1,5 +1,6 @@
 name: Lean build, axiom audit, tests and site
 
+# Pushes to main and pull requests. On main, pages.yml runs the same checks again and deploys.
 on:
   push:
     branches: [main]
@@ -10,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install elan (the toolchain comes from lean-toolchain)
         run: |
@@ -18,7 +19,7 @@ jobs:
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
 
       - name: Cache Lean build
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .lake
           key: lake-${{ hashFiles('lean-toolchain', 'lakefile.toml', 'lake-manifest.json') }}-${{ github.sha }}
@@ -30,7 +31,7 @@ jobs:
         run: scripts/check.sh
 
       - name: Upload the site
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: site
           path: public

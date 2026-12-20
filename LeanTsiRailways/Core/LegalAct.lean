@@ -10,10 +10,11 @@
   * the CELEX number of a regulation is `3`, the year, `R`, and the number padded to four
     digits (`32014R1305`, `32026R0253`);
   * the ELI of an act is `http://data.europa.eu/eli/<type>/<year>/<number>/oj`, with type
-    `reg` for a regulation and `reg_impl` for an implementing regulation.
+  `reg` for a regulation and `reg_impl` for an implementing regulation.
 
-  Every TSI in force is a Commission Regulation or a Commission Implementing Regulation, so
-  only those two forms are modelled.
+  Every TSI is a Commission Regulation or a Commission Implementing Regulation.  The third form,
+  a Regulation of the European Parliament and of the Council, is there for the related acts
+  (capacity, TEN-T) in `LeanTsiRailways.Related`.  Directives and decisions are not modelled.
 -/
 
 namespace LeanTsiRailways.Core
@@ -53,6 +54,26 @@ def padNat (width n : Nat) : String :=
   let s := toString n
   (List.replicate (width - s.length) "0").foldl (· ++ ·) "" ++ s
 
+/-- The day after `d` (for a valid date). -/
+def Date.next (d : Date) : Date :=
+  if d.day < Date.daysInMonth d.year d.month then { d with day := d.day + 1 }
+  else if d.month < 12 then ⟨d.year, d.month + 1, 1⟩
+  else ⟨d.year + 1, 1, 1⟩
+
+/-- `n` days after `d`. -/
+def Date.addDays (d : Date) : Nat → Date
+  | 0 => d
+  | n + 1 => (d.addDays n).next
+
+/-- `yyyymmdd` as a number, which orders valid dates as the calendar does. -/
+def Date.key (d : Date) : Nat := d.year * 10000 + d.month * 100 + d.day
+
+/-- `a` is strictly before `b`. -/
+def Date.before (a b : Date) : Bool := a.key < b.key
+
+/-- `a` is `b` or before it. -/
+def Date.onOrBefore (a b : Date) : Bool := a.key ≤ b.key
+
 /-- "6 February 2026": the form a date takes in the title of an act. -/
 def Date.title (d : Date) : String := s!"{d.day} {monthName d.month} {d.year}"
 
@@ -61,12 +82,16 @@ def Date.iso (d : Date) : String := s!"{padNat 4 d.year}-{padNat 2 d.month}-{pad
 
 /-! ## Acts -/
 
-/-- The two forms of act in which TSIs are adopted. -/
+/-- The forms of act modelled: the two in which TSIs are adopted, and the regulations of the
+    European Parliament and of the Council among the related acts. -/
 inductive ActForm where
   /-- "Commission Regulation" (all TSIs adopted before 2016, and 2016/919). -/
   | regulation
   /-- "Commission Implementing Regulation". -/
   | implementingRegulation
+  /-- "Regulation ... of the European Parliament and of the Council" (cited "Regulation (EU)
+      2026/1184 of the European Parliament and of the Council"). -/
+  | parliamentCouncilRegulation
   deriving DecidableEq, Repr
 
 /-- An act of the European Union, by form, year and number. -/
@@ -80,11 +105,13 @@ structure ActId where
 def ActForm.title : ActForm → String
   | .regulation => "Commission Regulation"
   | .implementingRegulation => "Commission Implementing Regulation"
+  | .parliamentCouncilRegulation => "Regulation"
 
 /-- The ELI type segment of each form. -/
 def ActForm.eliType : ActForm → String
   | .regulation => "reg"
   | .implementingRegulation => "reg_impl"
+  | .parliamentCouncilRegulation => "reg"
 
 /-- "(EU) No 1305/2014" for an act adopted before 2015, "(EU) 2026/253" from 2015 on. -/
 def ActId.shortCitation (a : ActId) : String :=
@@ -106,15 +133,24 @@ def ActId.eurlexUrl (a : ActId) : String :=
 
 /-! ## Text search
 
-  Facts recorded about an act are compared with the act's own title.  `occursIn` is plain
-  substring search, written over `List Char` so that `decide` evaluates it in the kernel. -/
+  Facts recorded about an act are compared with the act's own title and with the words quoted
+  from the sources.  The search runs over the UTF-8 bytes of the strings, which the kernel
+  evaluates much faster than characters (it decodes a string into characters slowly).  The
+  answer is the one a search over characters gives: UTF-8 is self-synchronising, so the bytes
+  of a string occur in the bytes of another exactly where its characters occur. -/
 
-/-- `p` is a contiguous part of `s` (as lists of characters). -/
-def listOccursIn (p : List Char) : List Char → Bool
+/-- The UTF-8 bytes of `s`. -/
+def bytes (s : String) : List UInt8 := s.toByteArray.data.toList
+
+/-- `p` is a contiguous part of `s`. -/
+def listOccursIn (p : List UInt8) : List UInt8 → Bool
   | [] => p.isEmpty
   | c :: cs => p.isPrefixOf (c :: cs) || listOccursIn p cs
 
 /-- `p` occurs in `s`. -/
-def occursIn (p s : String) : Bool := listOccursIn p.toList s.toList
+def occursIn (p s : String) : Bool := listOccursIn (bytes p) (bytes s)
+
+/-- `s` opens with `p`. -/
+def opensWith (p s : String) : Bool := (bytes p).isPrefixOf (bytes s)
 
 end LeanTsiRailways.Core

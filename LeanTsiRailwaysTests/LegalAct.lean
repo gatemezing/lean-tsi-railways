@@ -34,10 +34,30 @@ example : (Date.mk 2000 2 29).valid = true := by decide +kernel
 example : (Date.mk 2026 13 1).valid = false := by decide +kernel
 example : (Date.mk 2026 4 31).valid = false := by decide +kernel
 
+-- Days.
+example : (Date.mk 2026 2 10).addDays 20 = ⟨2026, 3, 2⟩ := by decide +kernel
+example : (Date.mk 2024 2 10).addDays 20 = ⟨2024, 3, 1⟩ := by decide +kernel
+example : (Date.mk 2025 12 31).next = ⟨2026, 1, 1⟩ := by decide +kernel
+example : (Date.mk 2025 12 31).before ⟨2026, 3, 2⟩ = true ∧
+    (Date.mk 2026 3 2).before ⟨2026, 3, 2⟩ = false ∧
+    (Date.mk 2026 3 2).onOrBefore ⟨2026, 3, 2⟩ = true := by decide +kernel
+example : (Date.mk 2026 12 1).before ⟨2027, 1, 31⟩ = true := by decide +kernel
+
+-- The third form of act.
+example : (ActId.mk .parliamentCouncilRegulation 2026 1184).citation = "Regulation (EU) 2026/1184" ∧
+    (ActId.mk .parliamentCouncilRegulation 2026 1184).celex = "32026R1184" ∧
+    (ActId.mk .parliamentCouncilRegulation 2026 1184).eli = "http://data.europa.eu/eli/reg/2026/1184/oj" := by
+  decide +kernel
+
 -- Substring search.
 example : occursIn "(TEL TSI)" "data sharing (TEL TSI) and" = true := by decide +kernel
 example : occursIn "(TEL TSI)" "data sharing (TEL  TSI)" = false := by decide +kernel
 example : occursIn "" "" = true := by decide +kernel
+-- Characters outside ASCII: bytes match exactly where characters do.
+example : occursIn "(‘TEL TSI’)" "transport (‘TEL TSI’) and" = true := by decide +kernel
+example : occursIn "(‘TEL TSI’)" "transport (’TEL TSI’) and" = false := by decide +kernel
+example : opensWith "Commission" "Commission Regulation" = true ∧
+    opensWith "Regulation" "Commission Regulation" = false := by decide +kernel
 example : occursIn "a" "" = false := by decide +kernel
 
 end LeanTsiRailwaysTests.LegalAct
