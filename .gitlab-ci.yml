@@ -1,0 +1,38 @@
+# Build, test and audit on every push; publish the site with GitLab Pages from the default branch.
+image: python:3.12-bookworm
+
+variables:
+  ELAN_HOME: "$CI_PROJECT_DIR/.elan"
+  REPO_URL: "$CI_PROJECT_URL"
+
+cache:
+  key: lean-v4.36.0
+  paths:
+    - .elan/
+    - .lake/
+
+before_script:
+  - curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none --no-modify-path
+  - export PATH="$ELAN_HOME/bin:$PATH"
+
+check:
+  stage: test
+  script:
+    - scripts/check.sh
+  artifacts:
+    paths:
+      - public
+      - build/audit.out
+    expire_in: 1 week
+  rules:
+    - if: $CI_COMMIT_BRANCH != $CI_DEFAULT_BRANCH
+
+pages:
+  stage: deploy
+  script:
+    - scripts/check.sh
+  artifacts:
+    paths:
+      - public
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH

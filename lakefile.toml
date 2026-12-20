@@ -1,0 +1,17 @@
+name = "LeanTsiRailways"
+version = "0.1.0"
+defaultTargets = ["LeanTsiRailways", "LeanTsiRailwaysTests", "tsi-export"]
+
+# Warnings are errors, so that a `sorry` cannot pass the build: the axiom audit sees only named
+# theorems, not the `example`s of the tests.
+[[lean_lib]]
+name = "LeanTsiRailways"
+leanOptions = { warningAsError = true }
+
+[[lean_lib]]
+name = "LeanTsiRailwaysTests"
+leanOptions = { warningAsError = true }
+
+[[lean_exe]]
+name = "tsi-export"
+root = "Main"

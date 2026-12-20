@@ -1,0 +1,8 @@
+.lake/
+build/
+public/
+__pycache__/
+*.pyc
+# Official Journal texts are kept locally; only their checksums are committed.
+sources/*.pdf
+sources/*.txt

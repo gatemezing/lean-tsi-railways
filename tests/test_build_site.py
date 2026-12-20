@@ -1,0 +1,165 @@
+"""Tests of tools/build_site.py, with fixture data (not the real register)."""
+
+import copy
+import json
+import sys
+import tempfile
+import unittest
+from html.parser import HTMLParser
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+
+import build_site as bs  # noqa: E402
+
+DATA = json.loads((ROOT / "tests" / "fixtures" / "site-data.json").read_text(encoding="utf-8"))
+DEFECT = {
+    "id": "TEL-T1", "tsi": "TEL", "section": "Annex, point 9.9.9",
+    "title": "Fixture flaw <script>alert(1)</script>", "kind": "normative", "effect": "divergent",
+    "passage": "Fixture passage & \"quotes\"", "lean": "LeanTsiRailways.Register.taf_tap_replaced_by_tel",
+    "earlier_reports": "", "analysis": ["first point"],
+}
+VOID = {"meta", "link", "br", "img", "input", "hr"}
+
+
+class Balanced(HTMLParser):
+    """Fails on a closing tag that does not match the innermost open tag."""
+
+    def __init__(self):
+        super().__init__()
+        self.stack, self.errors = [], []
+
+    def handle_starttag(self, tag, attrs):
+        if tag not in VOID:
+            self.stack.append(tag)
+
+    def handle_endtag(self, tag):
+        if not self.stack or self.stack[-1] != tag:
+            self.errors.append(f"</{tag}> with open {self.stack[-3:]}")
+        else:
+            self.stack.pop()
+
+
+def build(defects, data=DATA):
+    tmp = tempfile.TemporaryDirectory()
+    out = Path(tmp.name) / "public"
+    try:
+        bs.build(data, defects, ROOT, out, "20 December 2026", "https://example.org/repo")
+    except Exception:
+        tmp.cleanup()
+        raise
+    return tmp, out
+
+
+class Site(unittest.TestCase):
+    def setUp(self):
+        self.tmp, self.out = build([DEFECT])
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_pages(self):
+        for p in ("index.html", "defects.html", "specs.html", "style.css", "defects.js", "lean/index.html",
+                  "lean/LeanTsiRailways/Register.lean.html", "coverage/tel.html"):
+            self.assertTrue((self.out / p).is_file(), p)
+
+    def test_html_is_balanced(self):
+        for f in self.out.rglob("*.html"):
+            p = Balanced()
+            p.feed(f.read_text(encoding="utf-8"))
+            self.assertEqual(p.errors, [], f)
+            self.assertEqual(p.stack, [], f)
+
+    def test_no_broken_links(self):
+        self.assertEqual(bs.check_links(self.out), [])
+
+    def test_defect_entry_is_escaped_and_linked(self):
+        page = (self.out / "defects.html").read_text(encoding="utf-8")
+        self.assertIn('id="TEL-T1"', page)
+        self.assertNotIn("<script>alert(1)</script>", page)
+        self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", page)
+        self.assertIn("lean/LeanTsiRailways/Register.lean.html#L", page)
+        self.assertIn('data-k="normative"', page)
+
+    def test_sources_note_is_escaped(self):
+        page = (self.out / "specs.html").read_text(encoding="utf-8")
+        self.assertIn("fixture &lt;b&gt;note&lt;/b&gt;", page)
+
+    def test_repealed_act_shows_repealing_act(self):
+        page = (self.out / "specs.html").read_text(encoding="utf-8")
+        self.assertIn("Repealed by", page)
+        self.assertIn("CELEX:32026R0253", page)
+
+    def test_line_anchors(self):
+        page = (self.out / "lean/LeanTsiRailways/Register.lean.html").read_text(encoding="utf-8")
+        self.assertIn('id="L1"', page)
+
+
+class Validation(unittest.TestCase):
+    def test_empty_defects_page(self):
+        tmp, out = build([])
+        with tmp:
+            self.assertIn("No flaws are published yet", (out / "defects.html").read_text(encoding="utf-8"))
+
+    def assertRejected(self, change, message):
+        d = dict(DEFECT, **change)
+        with self.assertRaisesRegex(ValueError, message):
+            tmp, _ = build([d])
+            tmp.cleanup()
+
+    def test_unknown_theorem_rejected(self):
+        self.assertRejected({"lean": "LeanTsiRailways.Register.no_such_theorem"}, "not in the sources")
+
+    def test_bad_kind_rejected(self):
+        self.assertRejected({"kind": "serious"}, "unknown kind")
+
+    def test_bad_effect_rejected(self):
+        self.assertRejected({"effect": "maybe"}, "unknown effect")
+
+    def test_unknown_tsi_rejected(self):
+        self.assertRejected({"tsi": "XYZ"}, "unknown TSI")
+
+    def test_missing_passage_rejected(self):
+        self.assertRejected({"passage": ""}, "missing passage")
+
+    def test_duplicate_id_rejected(self):
+        with self.assertRaisesRegex(ValueError, "duplicate id"):
+            tmp, _ = build([DEFECT, DEFECT])
+            tmp.cleanup()
+
+    def test_check_without_theorem_rejected(self):
+        data = copy.deepcopy(DATA)
+        data["checks"][0]["theorem"] = "LeanTsiRailways.Register.missing"
+        with self.assertRaisesRegex(ValueError, "has no theorem"):
+            tmp, _ = build([], data)
+            tmp.cleanup()
+
+
+class Helpers(unittest.TestCase):
+    def test_broken_link_detected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            (out / "a.html").write_text('<a href="b.html">x</a><a href="a.html#nope">y</a><a id="ok" href="#ok">z</a>')
+            self.assertEqual(sorted(bs.check_links(out)), ["a.html: a.html#nope (no anchor)", "a.html: b.html"])
+
+    def test_fmt_date(self):
+        self.assertEqual(bs.fmt_date("2026-02-06"), "6 February 2026")
+        self.assertEqual(bs.fmt_date(None), "date not recorded")
+
+    def test_markdown_table_and_links(self):
+        out = bs.markdown("# T\n\n| a | b |\n|---|---|\n| `x` | [l](other.md) |\n\n- one\n- two\n")
+        self.assertIn("<h1>T</h1>", out)
+        self.assertIn("<td><code>x</code></td>", out)
+        self.assertIn('<a href="other.html">l</a>', out)
+        self.assertIn("<ul><li>one</li><li>two</li></ul>", out)
+
+    def test_theorem_index_reads_namespaces_and_docs(self):
+        idx = bs.theorem_index(ROOT)
+        t = idx["LeanTsiRailways.Specs.Tel.title_names_tsis"]
+        self.assertEqual(t["file"], "LeanTsiRailways/Specs/Tel.lean")
+        self.assertTrue(t["doc"].startswith("The title names the act"))
+
+
+if __name__ == "__main__":
+    unittest.main()

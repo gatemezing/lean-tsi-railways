@@ -1,0 +1,18 @@
+{"register": [
+  {"tsi": "TAF", "subject": "Telematics applications for freight services",
+   "act": {"citation": "Commission Regulation (EU) No 1305/2014", "short": "(EU) No 1305/2014", "celex": "32014R1305",
+           "eli": "http://data.europa.eu/eli/reg/2014/1305/oj", "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32014R1305", "year": 2014, "number": 1305},
+   "adopted": null, "title": null, "repeals": [],
+   "repealedBy": [{"citation": "Commission Implementing Regulation (EU) 2026/253", "short": "(EU) 2026/253", "celex": "32026R0253",
+                   "eli": "http://data.europa.eu/eli/reg_impl/2026/253/oj", "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32026R0253", "year": 2026, "number": 253}],
+   "inForce": false, "amendedBy": [], "translation": null,
+   "sources": [{"url": "https://example.org/a", "evidence": "officialTitle", "note": "fixture"}]},
+  {"tsi": "TEL", "subject": "Telematics subsystem: data sharing in rail transport",
+   "act": {"citation": "Commission Implementing Regulation (EU) 2026/253", "short": "(EU) 2026/253", "celex": "32026R0253",
+           "eli": "http://data.europa.eu/eli/reg_impl/2026/253/oj", "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32026R0253", "year": 2026, "number": 253},
+   "adopted": "2026-02-06", "title": "fixture title", "repeals": [], "repealedBy": [],
+   "inForce": true, "amendedBy": [], "translation": null,
+   "sources": [{"url": "https://example.org/b", "evidence": "reported", "note": "fixture <b>note</b>"}]}],
+ "inForce": ["TEL"],
+ "evidence": {"primaryText": 0, "officialTitle": 1, "reported": 1},
+ "checks": [{"theorem": "LeanTsiRailways.Register.celex_nodup", "statement": "No act is recorded twice", "holds": true}]}

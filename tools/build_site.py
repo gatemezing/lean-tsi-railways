@@ -1,0 +1,662 @@
+#!/usr/bin/env python3
+"""Build the project's static web site (GitLab or GitHub Pages).
+
+Inputs:
+* the register and its checks, as printed by ``lake exe tsi-export`` (``--data``);
+* the flaw reports, ``defects/defects.json`` (``--defects``);
+* the Lean sources and ``coverage/*.md`` under ``--root``.
+
+Output (``--out``, default ``public/``): ``index.html`` (overview), ``defects.html`` (the flaws,
+with filters), ``specs.html`` (the TSIs, their acts and what is translated), ``coverage/*.html``,
+and ``lean/`` (every Lean file with line anchors).
+
+The build refuses a flaw entry whose Lean theorem is not in the sources, and checks every
+internal link and anchor of the generated pages.  No third-party packages; no external
+resources are loaded by the pages.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import html
+import json
+import os
+import re
+import shutil
+import sys
+from html.parser import HTMLParser
+from pathlib import Path
+
+KINDS = {
+    "normative": ("Defect in normative text",
+                  "A requirement that is contradictory, ambiguous or wrong, with an observable "
+                  "consequence"),
+    "minor": ("Minor flaw",
+              "An ambiguity with a clearly intended reading, an error in informative text, or a "
+              "defect of limited effect"),
+    "known": ("Already reported",
+              "Reported before, in a corrigendum, an amendment, an ERA technical document or an "
+              "issue tracker"),
+}
+EFFECTS = {
+    "real": "Seen in published data or user reports",
+    "divergent": "Implementations disagree (constructed input)",
+    "uniform": "All implementations repair it the same way",
+    "follows": "Implementations follow the text",
+    "none": "No effect found",
+    "untestable": "Cannot be tested",
+    "nottested": "Not tested",
+    "na": "Not applicable",
+}
+EVIDENCE = {
+    "primaryText": "Checked against the Official Journal text",
+    "officialTitle": "Verbatim title of an official catalogue entry",
+    "reported": "Reported elsewhere, not yet checked against the act",
+}
+REQUIRED = ("id", "tsi", "section", "title", "kind", "effect", "passage", "lean")
+
+LEAN_GLOBS = ("LeanTsiRailways.lean", "LeanTsiRailways/**/*.lean", "LeanTsiRailwaysTests.lean",
+              "LeanTsiRailwaysTests/**/*.lean", "Main.lean", "AuditAxioms.lean")
+
+e = html.escape
+
+
+# --- Lean sources -----------------------------------------------------------------------------
+
+def lean_files(root: Path) -> list[Path]:
+    seen: list[Path] = []
+    for pattern in LEAN_GLOBS:
+        for p in sorted(root.glob(pattern)):
+            if p.is_file() and ".lake" not in p.parts and p not in seen:
+                seen.append(p)
+    return seen
+
+
+THEOREM = re.compile(r"^\s*(?:private\s+|protected\s+)?theorem\s+([^\s:({\[]+)")
+
+
+def theorem_index(root: Path) -> dict[str, dict]:
+    """Full name -> {file, line, doc} for every theorem stated in the sources."""
+    index: dict[str, dict] = {}
+    for path in lean_files(root):
+        rel = path.relative_to(root).as_posix()
+        lines = path.read_text(encoding="utf-8").splitlines()
+        stack: list[str] = []
+        doc: str | None = None
+        i = 0
+        while i < len(lines):
+            line = lines[i]
+            stripped = line.strip()
+            if stripped.startswith("/--"):
+                buf = [stripped[3:]]
+                while "-/" not in buf[-1] and i + 1 < len(lines):
+                    i += 1
+                    buf.append(lines[i].strip())
+                doc = " ".join(buf).split("-/")[0].strip()
+                i += 1
+                continue
+            m = re.match(r"^namespace\s+(\S+)", stripped)
+            if m:
+                stack.extend(m.group(1).split("."))
+            m2 = re.match(r"^end\s+(\S+)", stripped)
+            if m2:
+                parts = m2.group(1).split(".")
+                if stack[-len(parts):] == parts:
+                    del stack[-len(parts):]
+            m3 = THEOREM.match(line)
+            if m3:
+                name = ".".join(stack + [m3.group(1)])
+                index[name] = {"file": rel, "line": i + 1, "doc": doc or ""}
+                doc = None
+            elif stripped and not stripped.startswith(("--", "@[")):
+                doc = None  # the doc comment belonged to another declaration
+            i += 1
+    return index
+
+
+def lean_href(rel: str, line: int | None = None, prefix: str = "") -> str:
+    return f"{prefix}lean/{rel}.html" + (f"#L{line}" if line else "")
+
+
+# --- Page frame -------------------------------------------------------------------------------
+
+NAV = (("index.html", "Overview"), ("defects.html", "Flaws"), ("specs.html", "Specifications"),
+       ("lean/index.html", "Lean source"))
+
+
+def page(title: str, body: str, prefix: str = "", status: str = "", repo: str | None = None) -> str:
+    nav = "".join(f'<a href="{prefix}{href}">{e(label)}</a>' for href, label in NAV)
+    code = f' Code: <a href="{e(repo)}">{e(repo.removeprefix("https://"))}</a>.' if repo else ""
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{e(title)}</title>
+<link rel="stylesheet" href="{prefix}style.css">
+</head>
+<body>
+<header class="top"><a class="brand" href="{prefix}index.html">Railway TSIs in Lean 4</a><nav>{nav}</nav></header>
+<main>
+{body}
+</main>
+<footer><p>Lean 4 translations of the EU Technical Specifications for Interoperability, after the method of
+<a href="https://github.com/bio-ontology-research-group/lean-semantic-web">Lean Semantic Web</a>.{code}
+Translations, proofs and reviews were produced with the help of AI agents; every fact records its source and how it was obtained.
+Status: {e(status)}.</p></footer>
+</body>
+</html>
+"""
+
+
+# --- Index ------------------------------------------------------------------------------------
+
+def stat(n, label: str) -> str:
+    return f'<div class="stat"><span class="n">{e(str(n))}</span><span class="l">{e(label)}</span></div>'
+
+
+def build_index(data: dict, defects: list[dict], thms: dict, ctx: dict) -> str:
+    reg = data["register"]
+    ev = data["evidence"]
+    stated = sum(1 for n in thms if n.startswith("LeanTsiRailways."))
+    translated = sum(1 for r in reg if r["translation"])
+    normative = sum(1 for d in defects if d["kind"] == "normative")
+    tel = next((r for r in reg if r["tsi"] == "TEL"), None)
+    tel_line = (f'The latest TSI is the TEL TSI, {e(tel["act"]["citation"])} '
+                f'of {e(fmt_date(tel["adopted"]))}, which repeals the TAF and TAP TSIs.') if tel else ""
+    body = f"""
+<h1>Railway TSIs in Lean 4</h1>
+<p class="lede">Lean 4 translations of the Technical Specifications for Interoperability (TSIs) of the rail
+system of the European Union, used to find places where the texts are contradictory, ambiguous or
+wrong. {tel_line}</p>
+<p><strong>Status.</strong> The register of the {len(data["inForce"])} TSIs in force and the acts they replaced is in
+Lean, with machine-checked facts about it. {translated} of {len(reg)} acts have their text translated so far:
+the Official Journal texts still have to be added under <code>sources/</code>. Of the
+{ev["primaryText"] + ev["officialTitle"] + ev["reported"]} recorded sources, {ev["primaryText"]} have been
+checked against the text of an act, {ev["officialTitle"]} are verbatim catalogue titles, and
+{ev["reported"]} are reported by other pages and still to be checked.</p>
+<div class="stats">
+{stat(len(data["inForce"]), "TSIs in force")}
+{stat(len(reg), "acts in the register")}
+{stat(translated, "acts with text translated")}
+{stat(ev["primaryText"], "facts checked against the act")}
+{stat(stated, "theorems stated, all machine-checked")}
+{stat(normative, "defects in normative text")}
+</div>
+<p class="buttons"><a class="button" href="defects.html">Browse the flaws</a>
+<a class="button" href="specs.html">Specifications and coverage</a>
+<a class="button" href="lean/index.html">Lean source</a>{
+    f' <a class="button" href="{e(ctx["repo"])}">Code repository</a>' if ctx["repo"] else ""}</p>
+<h2>Method</h2>
+<ol>
+<li>Each act is read from its Official Journal text and its layout (articles, Annex points, appendices,
+cross-references) is generated as Lean data by <code>tools/oj_extract.py</code>, never typed by hand.</li>
+<li>The normative content is translated item by item, each with its point number in the doc comment;
+<code>coverage/</code> lists every normative item and how it is translated.</li>
+<li>Theorems state what the text implies, including where it contradicts itself or points nowhere.
+Every theorem is checked by Lean's kernel, and <code>AuditAxioms.lean</code> rejects any proof that uses
+<code>sorry</code> or an axiom beyond Lean's three standard ones.</li>
+<li>A flaw is published only with the passage, the Lean theorem that shows it, and how implementations behave.</li>
+</ol>
+<h2>Limits</h2>
+<ul>
+<li>No TSI text is translated yet; the register facts other than the TEL TSI title come from pages that
+report them, and are marked as such until checked against the acts.</li>
+<li>The lists of amending acts are those found, not all amendments; dates of entry into force and
+application are not recorded.</li>
+<li>The layout extraction is heuristic: rejected heading candidates are listed for a reader to check.</li>
+</ul>
+"""
+    return page("Railway TSIs in Lean 4", body, status=ctx["status"], repo=ctx["repo"])
+
+
+MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September",
+          "October", "November", "December")
+
+
+def fmt_date(iso: str | None) -> str:
+    """'2026-02-06' -> '6 February 2026' (independent of the locale)."""
+    if not iso:
+        return "date not recorded"
+    d = dt.date.fromisoformat(iso)
+    return f"{d.day} {MONTHS[d.month - 1]} {d.year}"
+
+
+# --- Defects ----------------------------------------------------------------------------------
+
+def validate_defects(defects: list[dict], thms: dict, tsis: set[str]) -> None:
+    ids = set()
+    for d in defects:
+        missing = [k for k in REQUIRED if not d.get(k)]
+        if missing:
+            raise ValueError(f"flaw {d.get('id', '?')}: missing {', '.join(missing)}")
+        if d["id"] in ids:
+            raise ValueError(f"flaw {d['id']}: duplicate id")
+        ids.add(d["id"])
+        if d["kind"] not in KINDS:
+            raise ValueError(f"flaw {d['id']}: unknown kind {d['kind']!r}")
+        if d["effect"] not in EFFECTS:
+            raise ValueError(f"flaw {d['id']}: unknown effect {d['effect']!r}")
+        if d["tsi"] not in tsis:
+            raise ValueError(f"flaw {d['id']}: unknown TSI {d['tsi']!r}")
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", d["id"]):
+            raise ValueError(f"flaw {d['id']}: id must be letters, digits, '-' or '_'")
+        if d["lean"] not in thms:
+            raise ValueError(f"flaw {d['id']}: Lean theorem {d['lean']} is not in the sources")
+
+
+def options(name: str, all_label: str, items: list[tuple[str, str, int]]) -> str:
+    opts = "".join(f'<option value="{e(v)}">{e(label)} ({n})</option>' for v, label, n in items)
+    return (f'<label>{e(all_label)}<select id="f-{name}" data-key="{name}">'
+            f'<option value="">{e(all_label)}</option>{opts}</select></label>')
+
+
+def build_defects(defects: list[dict], data: dict, thms: dict, ctx: dict) -> str:
+    acts: dict[str, dict] = {}  # TSI -> the act in force, or the last act recorded
+    for r in data["register"]:
+        if r["inForce"] or not acts.get(r["tsi"], {}).get("inForce"):
+            acts[r["tsi"]] = r
+    rows = "".join(
+        f"<tr><td>{e(label)}</td><td>{e(meaning)}</td>"
+        f"<td class=\"num\">{sum(1 for d in defects if d['kind'] == k)}</td></tr>"
+        for k, (label, meaning) in KINDS.items())
+    count = lambda key, val: sum(1 for d in defects if d[key] == val)  # noqa: E731
+    tsis = sorted({d["tsi"] for d in defects})
+    filters = "".join([
+        options("k", "Any kind", [(k, KINDS[k][0], count("kind", k)) for k in KINDS]),
+        options("t", "Any TSI", [(t, t, count("tsi", t)) for t in tsis]),
+        options("e", "Any effect on real systems", [(k, v, count("effect", k)) for k, v in EFFECTS.items()]),
+    ])
+    entries = "".join(defect_entry(d, acts, thms) for d in defects)
+    if not defects:
+        entries = ('<p class="empty">No flaws are published yet. A flaw is published with the passage of '
+                   'the act, the Lean theorem that shows it and the evidence from implementations. No act text '
+                   'is translated yet, so there is nothing to report. See <a href="specs.html">Specifications</a> '
+                   'for the state of each TSI.</p>')
+    body = f"""
+<h1>Flaws in the TSIs</h1>
+<p class="lede">Places where a TSI is contradictory, ambiguous or wrong, each with the passage, the Lean
+theorem that shows it, earlier reports, and how real systems behave. Click an entry to open it.</p>
+<table class="summary"><thead><tr><th>Kind</th><th>Meaning</th><th>Entries</th></tr></thead>
+<tbody>{rows}</tbody></table>
+<div class="filters">{filters}<button type="button" id="f-clear">Clear filters</button>
+<span class="shown"><span id="f-count">{len(defects)}</span> shown</span></div>
+<div id="entries">{entries}</div>
+<script src="defects.js"></script>
+"""
+    return page("Flaws in the TSIs", body, status=ctx["status"], repo=ctx["repo"])
+
+
+def defect_entry(d: dict, acts: dict, thms: dict) -> str:
+    act = acts.get(d["tsi"])
+    spec = (f'<a href="{e(act["act"]["url"])}">{e(d["tsi"])} TSI, {e(act["act"]["citation"])}</a>'
+            if act else e(d["tsi"]))
+    thm = thms[d["lean"]]
+    analysis = "".join(f"<li>{e(a)}</li>" for a in d.get("analysis", []))
+    tags = (f'<span class="badge kind-{e(d["kind"])}">{e(KINDS[d["kind"]][0])}</span>'
+            f'<span class="badge effect">{e(EFFECTS[d["effect"]])}</span>')
+    earlier = d.get("earlier_reports") or "None found"
+    return f"""<details class="entry" id="{e(d["id"])}" data-k="{e(d["kind"])}" data-t="{e(d["tsi"])}" data-e="{e(d["effect"])}">
+<summary><span class="id">{e(d["id"])}</span> <span class="where">{e(d["section"])}, {e(d["tsi"])} TSI</span>
+<span class="title">{e(d["title"])}</span> {tags}</summary>
+<dl><dt>Specification</dt><dd>{spec}</dd><dt>Section</dt><dd>{e(d["section"])}</dd>
+<dt>Kind</dt><dd>{e(KINDS[d["kind"]][0])}</dd><dt>Earlier reports</dt><dd>{e(earlier)}</dd>
+<dt>Real systems</dt><dd>{e(EFFECTS[d["effect"]])}</dd></dl>
+<h4>Passage</h4><blockquote>{e(d["passage"])}</blockquote>
+<h4>Lean proof</h4><p><a href="{lean_href(thm["file"], thm["line"])}"><code>{e(d["lean"])}</code></a>
+{(" — " + e(thm["doc"])) if thm["doc"] else ""}</p>
+{f"<h4>Analysis</h4><ul>{analysis}</ul>" if analysis else ""}
+</details>
+"""
+
+
+DEFECTS_JS = """(function () {
+  var selects = Array.prototype.slice.call(document.querySelectorAll('.filters select'));
+  var count = document.getElementById('f-count');
+  var params = new URLSearchParams(location.search);
+  selects.forEach(function (s) {
+    var v = params.get(s.dataset.key);
+    if (v) { s.value = v; }
+    s.addEventListener('change', apply);
+  });
+  document.getElementById('f-clear').addEventListener('click', function () {
+    selects.forEach(function (s) { s.value = ''; });
+    apply();
+  });
+  function apply() {
+    var shown = 0;
+    var q = new URLSearchParams();
+    selects.forEach(function (s) { if (s.value) { q.set(s.dataset.key, s.value); } });
+    document.querySelectorAll('.entry').forEach(function (el) {
+      var ok = selects.every(function (s) { return !s.value || el.dataset[s.dataset.key] === s.value; });
+      el.hidden = !ok;
+      if (ok) { shown += 1; }
+    });
+    count.textContent = String(shown);
+    var qs = q.toString();
+    history.replaceState(null, '', qs ? '?' + qs : location.pathname + location.hash);
+  }
+  apply();
+  if (location.hash) {
+    var target = document.getElementById(location.hash.slice(1));
+    if (target && target.tagName === 'DETAILS') { target.open = true; }
+  }
+})();
+"""
+
+
+# --- Specifications ---------------------------------------------------------------------------
+
+def act_cell(a: dict) -> str:
+    return f'<a href="{e(a["url"])}">{e(a["short"])}</a>'
+
+
+def build_specs(data: dict, thms: dict, coverage: dict[str, str], ctx: dict) -> str:
+    rows = []
+    for r in data["register"]:
+        status = ("In force" if r["inForce"] else
+                  "Repealed by " + ", ".join(act_cell(a) for a in r["repealedBy"]))
+        amended = ", ".join(act_cell(a) for a in r["amendedBy"]) or "None recorded"
+        cov = coverage.get(r["act"]["celex"])
+        text = (f'<a href="coverage/{e(cov)}.html">{e(r["translation"] or "Coverage")}</a>'
+                if cov else (e(r["translation"]) if r["translation"] else "Not yet"))
+        ev = sorted({s["evidence"] for s in r["sources"]})
+        evid = "".join(f'<span class="badge ev-{e(x)}" title="{e(EVIDENCE[x])}">{e(x)}</span>' for x in ev)
+        srcs = "".join(f'<li><a href="{e(s["url"])}">{e(s["note"])}</a> <span class="muted">({e(s["evidence"])})</span></li>'
+                       for s in r["sources"])
+        rows.append(f"""<tr class="{'' if r['inForce'] else 'repealed'}">
+<td><strong>{e(r["tsi"])}</strong><br><span class="muted">{e(r["subject"])}</span></td>
+<td>{act_cell(r["act"])}<br><span class="muted">{e(r["act"]["citation"])}</span></td>
+<td>{e(fmt_date(r["adopted"]))}</td><td>{status}</td><td>{amended}</td><td>{text}</td>
+<td>{evid}<details><summary>Sources</summary><ul>{srcs}</ul></details></td></tr>""")
+    checks = "".join(
+        f'<tr><td>{e(c["statement"])}</td><td><a href="{lean_href(thms[c["theorem"]]["file"], thms[c["theorem"]]["line"])}">'
+        f'<code>{e(c["theorem"].split(".")[-1])}</code></a></td><td>{"holds" if c["holds"] else "FAILS"}</td></tr>'
+        for c in data["checks"])
+    stated = sorted((n, t) for n, t in thms.items() if n.startswith("LeanTsiRailways."))
+    thm_rows = "".join(
+        f'<tr><td><a href="{lean_href(t["file"], t["line"])}"><code>{e(n.removeprefix("LeanTsiRailways."))}</code></a></td>'
+        f'<td>{e(t["doc"])}</td></tr>' for n, t in stated)
+    legend = "".join(f'<li><span class="badge ev-{e(k)}">{e(k)}</span> {e(v)}</li>' for k, v in EVIDENCE.items())
+    body = f"""
+<h1>Specifications and coverage</h1>
+<p class="lede">The acts that lay down the TSIs, as recorded in <a href="{lean_href("LeanTsiRailways/Register.lean")}">
+<code>LeanTsiRailways.Register</code></a>. Repealed acts are kept, so that the replacement of TAF and TAP by the
+TEL TSI, and of the 2016 CCS TSI by the 2023 one, can be checked.</p>
+<ul class="legend">{legend}</ul>
+<div class="scroll"><table class="register">
+<thead><tr><th>TSI</th><th>Act</th><th>Adopted</th><th>Status</th><th>Amended by (found)</th><th>Text in Lean</th><th>Evidence</th></tr></thead>
+<tbody>{"".join(rows)}</tbody></table></div>
+<h2>Checks on the register</h2>
+<table><thead><tr><th>Statement</th><th>Theorem</th><th>Value</th></tr></thead><tbody>{checks}</tbody></table>
+<h2>Theorems</h2>
+<p>Every theorem stated in the library, with its doc comment. All are checked by Lean's kernel and audited for axioms.</p>
+<div class="scroll"><table><thead><tr><th>Theorem</th><th>Statement</th></tr></thead><tbody>{thm_rows}</tbody></table></div>
+"""
+    return page("Specifications and coverage", body, status=ctx["status"], repo=ctx["repo"])
+
+
+# --- Coverage pages (minimal Markdown) --------------------------------------------------------
+
+def inline_md(s: str) -> str:
+    out = e(s)
+    out = re.sub(r"`([^`]+)`", r"<code>\1</code>", out)
+    out = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", out)
+
+    def link(m: re.Match) -> str:
+        href = m.group(2)
+        if href.endswith(".md") and "://" not in href:
+            href = href[:-3] + ".html"
+        return f'<a href="{href}">{m.group(1)}</a>'
+    return re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)", link, out)
+
+
+def markdown(text: str) -> str:
+    out: list[str] = []
+    lines = text.splitlines()
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        if not line.strip():
+            i += 1
+            continue
+        m = re.match(r"^(#{1,4})\s+(.*)$", line)
+        if m:
+            n = len(m.group(1))
+            out.append(f"<h{n}>{inline_md(m.group(2))}</h{n}>")
+            i += 1
+            continue
+        if line.startswith("|"):
+            rows = []
+            while i < len(lines) and lines[i].startswith("|"):
+                rows.append([c.strip() for c in lines[i].strip().strip("|").split("|")])
+                i += 1
+            head, body = rows[0], rows[2:]  # rows[1] is the |---| separator
+            out.append("<div class=\"scroll\"><table><thead><tr>" + "".join(f"<th>{inline_md(c)}</th>" for c in head)
+                       + "</tr></thead><tbody>" + "".join(
+                           "<tr>" + "".join(f"<td>{inline_md(c)}</td>" for c in r) + "</tr>" for r in body)
+                       + "</tbody></table></div>")
+            continue
+        if re.match(r"^\s*(?:[-*]|\d+\.)\s+", line):
+            ordered = bool(re.match(r"^\s*\d+\.", line))
+            items = []
+            while i < len(lines) and re.match(r"^\s*(?:[-*]|\d+\.)\s+", lines[i]):
+                items.append(re.sub(r"^\s*(?:[-*]|\d+\.)\s+", "", lines[i]))
+                i += 1
+                while i < len(lines) and lines[i].startswith("  ") and lines[i].strip():
+                    items[-1] += " " + lines[i].strip()
+                    i += 1
+            tag = "ol" if ordered else "ul"
+            out.append(f"<{tag}>" + "".join(f"<li>{inline_md(x)}</li>" for x in items) + f"</{tag}>")
+            continue
+        para = [line]
+        i += 1
+        while i < len(lines) and lines[i].strip() and not re.match(r"^(#|\||\s*(?:[-*]|\d+\.)\s)", lines[i]):
+            para.append(lines[i])
+            i += 1
+        out.append(f"<p>{inline_md(' '.join(x.strip() for x in para))}</p>")
+    return "\n".join(out)
+
+
+def build_coverage(root: Path, out: Path, ctx: dict) -> dict[str, str]:
+    """Render coverage/*.md; returns CELEX -> page name for files that name a CELEX number."""
+    found: dict[str, str] = {}
+    src = root / "coverage"
+    if not src.is_dir():
+        return found
+    (out / "coverage").mkdir(parents=True, exist_ok=True)
+    for md in sorted(src.glob("*.md")):
+        text = md.read_text(encoding="utf-8")
+        m = re.search(r"CELEX:\s*`?(\d{5}R\d{4})`?", text)
+        if m:
+            found[m.group(1)] = md.stem
+        title = re.search(r"^#\s+(.*)$", text, re.M)
+        body = markdown(text)
+        # Links from the coverage pages to Lean files go to the rendered sources.
+        body = re.sub(r'href="(?:\.\./)?(LeanTsiRailways[^"#]*\.lean)"', r'href="../lean/\1.html"', body)
+        (out / "coverage" / f"{md.stem}.html").write_text(
+            page_with_prefix(title.group(1) if title else md.stem, body, "../", ctx), encoding="utf-8")
+    return found
+
+
+def page_with_prefix(title: str, body: str, prefix: str, ctx: dict) -> str:
+    return page(title, body, prefix=prefix, status=ctx["status"], repo=ctx["repo"])
+
+
+# --- Lean source pages ------------------------------------------------------------------------
+
+def build_lean(root: Path, out: Path, thms: dict, ctx: dict) -> None:
+    files = lean_files(root)
+    items = []
+    for path in files:
+        rel = path.relative_to(root).as_posix()
+        depth = rel.count("/") + 1  # lean/ plus the file's own folders
+        prefix = "../" * depth
+        src = path.read_text(encoding="utf-8").splitlines()
+        rows = "".join(f'<tr id="L{n}"><td class="ln"><a href="#L{n}">{n}</a></td><td><pre>{e(line)}</pre></td></tr>'
+                       for n, line in enumerate(src, start=1))
+        n_thm = sum(1 for t in thms.values() if t["file"] == rel)
+        body = (f'<h1><code>{e(rel)}</code></h1><p class="muted">{len(src)} lines, {n_thm} theorems. '
+                f'<a href="{prefix}lean/index.html">All files</a></p>'
+                f'<table class="code">{rows}</table>')
+        target = out / "lean" / f"{rel}.html"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(page(rel, body, prefix=prefix, status=ctx["status"], repo=ctx["repo"]), encoding="utf-8")
+        items.append(f'<tr><td><a href="{e(rel)}.html"><code>{e(rel)}</code></a></td>'
+                     f'<td class="num">{len(src)}</td><td class="num">{n_thm}</td></tr>')
+    body = ("<h1>Lean source</h1><p class=\"lede\">Every Lean file of the project, with line anchors.</p>"
+            "<table><thead><tr><th>File</th><th>Lines</th><th>Theorems</th></tr></thead><tbody>"
+            + "".join(items) + "</tbody></table>")
+    (out / "lean").mkdir(parents=True, exist_ok=True)
+    (out / "lean" / "index.html").write_text(page("Lean source", body, prefix="../", status=ctx["status"],
+                                                  repo=ctx["repo"]), encoding="utf-8")
+
+
+# --- Link check -------------------------------------------------------------------------------
+
+class _Links(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.ids: set[str] = set()
+        self.links: list[str] = []
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if "id" in a:
+            self.ids.add(a["id"])
+        for key in ("href", "src"):
+            if a.get(key):
+                self.links.append(a[key])
+
+
+def check_links(out: Path) -> list[str]:
+    """Broken internal links and anchors in the generated site."""
+    parsed: dict[Path, _Links] = {}
+    for f in out.rglob("*.html"):
+        p = _Links()
+        p.feed(f.read_text(encoding="utf-8"))
+        parsed[f.resolve()] = p
+    broken = []
+    for f, p in parsed.items():
+        for link in p.links:
+            if re.match(r"^[a-z][a-z0-9+.-]*:", link):
+                continue  # absolute URL
+            path, _, frag = link.partition("#")
+            target = (f.parent / path).resolve() if path else f
+            if path and not target.exists():
+                broken.append(f"{f.relative_to(out.resolve())}: {link}")
+            elif frag and target.suffix == ".html" and frag not in parsed[target].ids:
+                broken.append(f"{f.relative_to(out.resolve())}: {link} (no anchor)")
+    return broken
+
+
+# --- Main -------------------------------------------------------------------------------------
+
+def build(data: dict, defects: list[dict], root: Path, out: Path, status: str, repo: str | None) -> None:
+    thms = theorem_index(root)
+    for c in data["checks"]:
+        if c["theorem"] not in thms:
+            raise ValueError(f"check {c['theorem']} has no theorem in the sources")
+    validate_defects(defects, thms, {r["tsi"] for r in data["register"]})
+    if out.exists():
+        shutil.rmtree(out)
+    out.mkdir(parents=True)
+    ctx = {"status": status, "repo": repo}
+    (out / "style.css").write_text(STYLE, encoding="utf-8")
+    (out / "defects.js").write_text(DEFECTS_JS, encoding="utf-8")
+    coverage = build_coverage(root, out, ctx)
+    (out / "index.html").write_text(build_index(data, defects, thms, ctx), encoding="utf-8")
+    (out / "defects.html").write_text(build_defects(defects, data, thms, ctx), encoding="utf-8")
+    (out / "specs.html").write_text(build_specs(data, thms, coverage, ctx), encoding="utf-8")
+    build_lean(root, out, thms, ctx)
+    broken = check_links(out)
+    if broken:
+        raise ValueError("broken internal links:\n  " + "\n  ".join(broken))
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--data", type=Path, required=True, help="JSON printed by `lake exe tsi-export`")
+    ap.add_argument("--defects", type=Path, default=Path("defects/defects.json"))
+    ap.add_argument("--root", type=Path, default=Path("."))
+    ap.add_argument("--out", type=Path, default=Path("public"))
+    ap.add_argument("--status-date", default=dt.date.today().isoformat())
+    ap.add_argument("--repo-url", default=os.environ.get("REPO_URL"))
+    args = ap.parse_args(argv)
+    data = json.loads(args.data.read_text(encoding="utf-8"))
+    defects = json.loads(args.defects.read_text(encoding="utf-8")) if args.defects.exists() else []
+    try:
+        build(data, defects, args.root, args.out, fmt_date(args.status_date), args.repo_url)
+    except ValueError as err:
+        print(f"build_site: {err}", file=sys.stderr)
+        return 1
+    print(f"site written to {args.out}/", file=sys.stderr)
+    return 0
+
+
+STYLE = """:root { --fg: #1d2330; --muted: #5d6678; --bg: #ffffff; --panel: #f4f6f9; --line: #d9dee7;
+  --accent: #1f5fbf; --red: #a3262a; --amber: #8a5a00; --green: #1c6e3d; --gray: #4b5262; }
+@media (prefers-color-scheme: dark) {
+  :root { --fg: #e3e7ee; --muted: #a2abbb; --bg: #12151b; --panel: #1b2029; --line: #313848;
+    --accent: #7fb0ff; --red: #ff8a8e; --amber: #f0c060; --green: #7fd8a0; --gray: #b8bfcc; } }
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--fg); background: var(--bg);
+  font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+a { color: var(--accent); }
+code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9em; }
+header.top { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 2rem; padding: 0.8rem 1.5rem;
+  border-bottom: 1px solid var(--line); background: var(--panel); }
+header.top .brand { font-weight: 700; text-decoration: none; color: var(--fg); }
+header.top nav { display: flex; gap: 1.2rem; flex-wrap: wrap; }
+header.top nav a { text-decoration: none; }
+main { max-width: 76rem; margin: 0 auto; padding: 1.5rem; }
+footer { max-width: 76rem; margin: 2rem auto 0; padding: 1rem 1.5rem 2rem; color: var(--muted);
+  border-top: 1px solid var(--line); font-size: 0.9rem; }
+h1 { font-size: 1.9rem; line-height: 1.2; margin: 0.5rem 0 0.8rem; }
+.lede { font-size: 1.1rem; color: var(--muted); max-width: 60rem; }
+.muted { color: var(--muted); font-size: 0.9em; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0.8rem; margin: 1.2rem 0; }
+.stat { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 0.8rem 1rem; }
+.stat .n { display: block; font-size: 1.8rem; font-weight: 700; }
+.stat .l { color: var(--muted); font-size: 0.9rem; }
+.buttons { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.button { display: inline-block; padding: 0.45rem 0.9rem; border: 1px solid var(--accent); border-radius: 6px;
+  text-decoration: none; }
+table { border-collapse: collapse; width: 100%; margin: 0.8rem 0 1.4rem; font-size: 0.95rem; }
+th, td { text-align: left; vertical-align: top; padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--line); }
+th { background: var(--panel); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.scroll { overflow-x: auto; }
+tr.repealed td { color: var(--muted); }
+.badge { display: inline-block; font-size: 0.75rem; padding: 0.05rem 0.45rem; margin: 0 0.25rem 0.15rem 0;
+  border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+.kind-normative { color: var(--red); } .kind-minor { color: var(--amber); } .kind-known { color: var(--gray); }
+.effect { color: var(--accent); }
+.ev-primaryText { color: var(--green); } .ev-officialTitle { color: var(--accent); } .ev-reported { color: var(--amber); }
+ul.legend { list-style: none; padding: 0; } ul.legend li { margin: 0.2rem 0; }
+.filters { display: flex; flex-wrap: wrap; gap: 0.6rem 1rem; align-items: end; padding: 0.8rem;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px; margin: 1rem 0; }
+.filters label { display: flex; flex-direction: column; font-size: 0.8rem; color: var(--muted); }
+.filters select, .filters button { font: inherit; padding: 0.25rem 0.4rem; }
+.shown { margin-left: auto; color: var(--muted); }
+details.entry { border: 1px solid var(--line); border-radius: 8px; padding: 0.6rem 0.9rem; margin: 0.6rem 0; }
+details.entry > summary { cursor: pointer; }
+details.entry .id { font-weight: 700; font-family: ui-monospace, Menlo, monospace; }
+details.entry .where { color: var(--muted); font-size: 0.9rem; }
+details.entry .title { display: block; margin: 0.2rem 0; }
+details.entry dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.2rem 1rem; }
+details.entry dt { color: var(--muted); }
+details.entry dd { margin: 0; }
+blockquote { margin: 0.4rem 0; padding: 0.4rem 0.9rem; border-left: 3px solid var(--line); background: var(--panel); }
+.empty { padding: 1rem; background: var(--panel); border-radius: 8px; }
+table.code { font-size: 0.85rem; border: 1px solid var(--line); }
+table.code td { border: 0; padding: 0 0.5rem; }
+table.code td.ln { text-align: right; user-select: none; width: 1%; }
+table.code td.ln a { color: var(--muted); text-decoration: none; }
+table.code pre { margin: 0; white-space: pre-wrap; }
+table.code tr:target { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+"""
+
+if __name__ == "__main__":
+    sys.exit(main())
