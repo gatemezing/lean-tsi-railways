@@ -35,6 +35,23 @@
     ]
   },
   {
+    "id": "TEL-3",
+    "tsi": "TEL",
+    "section": "Article 18(6)",
+    "title": "Article 18(6) writes ‘telematic stakeholder’, not the defined term ‘telematics stakeholder’",
+    "kind": "minor",
+    "effect": "na",
+    "passage": "In the case a justified alleged non-compliance of a telematics application used by a telematic stakeholder, or where there is justified doubt, the Agency shall, on its own initiative or upon request of the Commission, a Union body, a public sector body or a telematics stakeholder, evaluate the correctness of the self-assessment",
+    "lean": "LeanTsiRailways.Specs.Tel.Articles.tel3_telematic_stakeholder",
+    "earlier_reports": "None found: the web search of 21 December 2026 found no corrigendum to Implementing Regulation (EU) 2026/253; EUR-Lex was not checked directly.",
+    "analysis": [
+      "Checked on a rendering of page 23 of OJ L, 2026/253: the word is printed “telematic”, so this is not a text-extraction error.",
+      "Article 3(9) defines ‘telematics stakeholder’, and the same sentence of Article 18(6) uses that form further on (“or a telematics stakeholder”). Of the words read for the 126 provisions of the articles, only those of Article 18(6) use the form without “s” (Specs.Tel.Articles.variantStakeholder, a #guard test).",
+      "The intended reading is clear, hence a minor flaw.",
+      "Not yet reviewed by a second reader, as the method requires before a flaw is confirmed."
+    ]
+  },
+  {
     "id": "OPE-A1",
     "tsi": "OPE",
     "section": "Implementing Regulation (EU) 2023/1693, footnote (5)",

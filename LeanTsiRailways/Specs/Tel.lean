@@ -111,6 +111,10 @@ def deadlines : List Dated :=
       "By 2 December 2026, each infrastructure manager shall share with the Agency"⟩,
     ⟨"Article 16(2)", ⟨2029, 12, 9⟩, [.paragraph 16 2], fileTel.quote "Article 16(2)"
       "the working timetables for the year 2030 that apply from 9 December 2029."⟩,
+    ⟨"Article 17(2)(a)", ⟨2027, 9, 2⟩, [.paragraph 17 2], fileTel.quote "Article 17(2)(a)"
+      "no later than 2 September 2027, each infrastructure manager shall report in the following areas:"⟩,
+    ⟨"Article 17(2)(b)", ⟨2028, 3, 2⟩, [.paragraph 17 2], fileTel.quote "Article 17(2)(b)"
+      "no later than 2 March 2028:"⟩,
     ⟨"Article 20(4)", ⟨2026, 12, 2⟩, [.paragraph 20 4], fileTel.quote "Article 20(4)"
       "By 2 December 2026, each Member State shall communicate to the Agency the details of the designated NCP."⟩,
     ⟨"Article 21(4)", ⟨2027, 9, 30⟩, [.paragraph 21 4], fileTel.quote "Article 21(4)"

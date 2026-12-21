@@ -5,7 +5,9 @@ Reads the sources exported by ``lake exe tsi-export`` (``build/site-data.json``)
 that names a file in ``sources/`` and quotes words from it:
 
 * the file's SHA-256 must be the one recorded in ``sources/SHA256SUMS``;
-* the quoted words must occur in the file's text, with whitespace collapsed on both sides.
+* the quoted words must occur in the file's text, with whitespace collapsed on both sides;
+* for each word counted (``occurrences``), the file's text must contain it exactly as many times
+  as recorded.
 
 The text of a PDF is read with ``pdftotext`` (poppler) in its default mode, and cached under
 ``build/text/``.  The files are not committed (see ``sources/README.md``): a source whose file is
@@ -88,6 +90,20 @@ def verify(data: dict, sources_dir: Path, cache: Path, require: bool) -> tuple[l
             texts[name] = text_of(path, cache)
         if collapse(quote) not in texts[name]:
             problems.append(f"{where}: quote not found: {quote[:100]!r}")
+    for occ in data.get("occurrences", []):
+        name, word, count = occ.get("file", ""), occ.get("word", ""), occ.get("count")
+        path = sources_dir / name
+        if not word:
+            problems.append(f"{name}: counts an empty word")
+            continue
+        if not path.exists():
+            (problems if require else notes).append(f"{name} (count of {word!r}): file absent, not verified here")
+            continue
+        if name not in texts:
+            texts[name] = text_of(path, cache)
+        found = texts[name].count(collapse(word))
+        if found != count:
+            problems.append(f"{name}: {word!r} occurs {found} times, recorded {count}")
     return problems, notes
 
 

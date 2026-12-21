@@ -29,8 +29,24 @@ class Verify(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def run_on(self, sources, require=False):
-        return vs.verify({"sources": sources}, self.dir, self.dir / "cache", require)
+    def run_on(self, sources, require=False, occurrences=()):
+        return vs.verify({"sources": sources, "occurrences": list(occurrences)},
+                         self.dir, self.dir / "cache", require)
+
+    def test_word_count_matches(self):
+        occ = {"file": "act.txt", "word": "2099", "count": 2}
+        self.assertEqual(self.run_on([], occurrences=[occ]), ([], []))
+
+    def test_word_count_differs_fails(self):
+        occ = {"file": "act.txt", "word": "2099", "count": 1}
+        problems, _ = self.run_on([], occurrences=[occ])
+        self.assertEqual(len(problems), 1)
+        self.assertIn("occurs 2 times, recorded 1", problems[0])
+
+    def test_word_count_on_absent_file_is_skipped_unless_required(self):
+        occ = {"file": "missing.txt", "word": "x", "count": 1}
+        self.assertEqual(len(self.run_on([], occurrences=[occ])[1]), 1)
+        self.assertEqual(len(self.run_on([], require=True, occurrences=[occ])[0]), 1)
 
     def test_quote_found_across_line_breaks(self):
         problems, notes = self.run_on([source("Regulations (EU) No 1/2099 and (EU) No 2/2099 are repealed.")])

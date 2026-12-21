@@ -1,6 +1,7 @@
 import LeanTsiRailways.Register
 import LeanTsiRailways.Related
 import LeanTsiRailways.Specs.Tel
+import LeanTsiRailways.Specs.Tel.DataPresentation
 
 /-!
   # Export for the web site
@@ -98,6 +99,21 @@ def locLabel : Loc → String
   | .point p => s!"Annex, point {p.render}"
   | .appendix a => s!"Appendix {a}"
 
+/-- One provision of the articles of the TEL TSI. -/
+def provisionJ (p : Specs.Tel.Articles.Provision) : J :=
+  .obj [("place", .str p.place), ("kind", .str p.kind.name),
+        ("bearers", .arr (p.bearers.map fun a => .str a.term)),
+        ("processes", .arr (p.processes.map fun x => .str x.name)),
+        ("refs", .arr (p.refs.map fun t => .str (targetLabel t))),
+        ("appliesFrom", .str (Specs.Tel.Articles.appliesFrom p).iso),
+        ("deadline", optStr (p.deadline.map Date.iso)),
+        ("uses", .arr (p.uses.map fun t => .str (targetLabel t))),
+        ("quotes", .arr (p.sources.map fun s => .str s.quote))]
+
+def occurrencesJ (o : Occurrences) : J :=
+  .obj [("file", .str o.file), ("word", .str o.word), ("count", .num o.count),
+        ("places", .arr (o.places.map fun s => .str s.note))]
+
 /-- The TEL TSI: dates, and what the layout checks find. -/
 def telJ : J :=
   let t := Specs.Tel.Text.text
@@ -105,6 +121,11 @@ def telJ : J :=
         ("entryIntoForce", .str Specs.Tel.entryIntoForce.iso),
         ("application", .arr (Specs.Tel.application.map datedJ)),
         ("deadlines", .arr (Specs.Tel.deadlines.map datedJ)),
+        ("articles", .arr (Specs.Tel.Articles.provisions.map provisionJ)),
+        ("tests", .obj [
+          ("kindsQuoted", .bool Specs.Tel.Articles.kindsQuoted),
+          ("bearersAndProcessesNamed", .bool Specs.Tel.Articles.bearersAndProcessesNamed),
+          ("variantStakeholder", .arr (Specs.Tel.Articles.variantStakeholder.map .str))]),
         ("layout", .obj [
           ("articles", .num t.articles.length), ("points", .num t.points.length),
           ("appendices", .num t.appendices.length), ("indexes", .num t.indexes.length),
@@ -119,7 +140,7 @@ def telJ : J :=
 /-- Every source quoted anywhere, for `tools/verify_sources.py`. -/
 def allSources : List Source :=
   register.flatMap (·.sources) ++ related.flatMap (·.sources) ++ Specs.Tel.sources ++
-    defectSources
+    Specs.Tel.Articles.sources ++ Specs.Tel.DataPresentation.sources ++ defectSources
 
 def entryJ (e : TsiAct) : J :=
   .obj [("tsi", .str e.tsi.abbrev), ("subject", .str e.tsi.subject), ("act", actJ e.act),
@@ -160,6 +181,7 @@ def siteData : J :=
         ("tel", telJ),
         ("files", .arr (sourceFiles.map fileJ)),
         ("sources", .arr (allSources.eraseDups.map sourceJ)),
+        ("occurrences", .arr [occurrencesJ Specs.Tel.DataPresentation.xsdOccurrences]),
         ("checks", .arr (checks.map fun (n, d, b) =>
           .obj [("theorem", .str n), ("statement", .str d), ("holds", .bool b)]))]
 

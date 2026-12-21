@@ -77,6 +77,22 @@ structure SourceFile where
 def SourceFile.quote (f : SourceFile) (place words : String) : Source :=
   ⟨f.eli, f.evidence, f.describes ++ ", " ++ place, f.name, words⟩
 
+/-- How many times a word occurs in a file of `sources/` (its text with whitespace collapsed),
+    and the passages that hold those occurrences.  `tools/verify_sources.py` counts the word in
+    the file; `accounted` checks that the passages hold that many.  Together they show that the
+    passages are all the places where the act uses the word (the passages being distinct). -/
+structure Occurrences where
+  file : String
+  word : String
+  count : Nat
+  places : List Source
+  deriving Repr
+
+/-- The passages quote the file and hold exactly `count` occurrences of the word. -/
+def Occurrences.accounted (o : Occurrences) : Bool :=
+  (o.places.map fun s => countIn (bytes o.word) (bytes s.quote)).foldl (· + ·) 0 == o.count &&
+    o.places.all (·.file == o.file)
+
 def fileTel : SourceFile :=
   ⟨"OJ_L_202600253_EN_TXT.pdf", "Implementing Regulation (EU) 2026/253 (TEL TSI), OJ L, 2026/253, 10.2.2026",
    "http://data.europa.eu/eli/reg_impl/2026/253/oj", .primaryText⟩

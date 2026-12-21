@@ -369,6 +369,42 @@ def dated_rows(items: list[dict]) -> str:
                    f'<td>{e(", ".join(d["provisions"]))}</td><td><q>{e(d["quote"])}</q></td></tr>' for d in items)
 
 
+def build_articles(tel: dict) -> str:
+    """The provisions of the articles of the TEL TSI, as `Specs.Tel.Articles` records them."""
+    provisions = tel.get("articles") or []
+    if not provisions:
+        return ""
+    rows = "".join(
+        f'<tr><td>{e(p["place"])}</td><td>{e(p["kind"])}</td><td>{e(", ".join(p["bearers"])) or "&mdash;"}</td>'
+        f'<td>{e(", ".join(p["processes"]))}</td><td>{e(fmt_date(p["appliesFrom"]))}</td>'
+        f'<td>{e(fmt_date(p["deadline"])) if p["deadline"] else ""}</td>'
+        f'<td>{e(", ".join(p["refs"] + [r + " (needed)" for r in p["uses"] if r not in p["refs"]]))}</td>'
+        f'<td><details><summary>Words read</summary>{"".join(f"<q>{e(q)}</q> " for q in p["quotes"])}</details></td></tr>'
+        for p in provisions)
+    tests = tel.get("tests", {})
+    status = ("pass" if tests.get("kindsQuoted") and tests.get("bearersAndProcessesNamed") else "FAIL")
+    variant = ", ".join(tests.get("variantStakeholder", [])) or "none"
+    return f"""
+<h3>The articles, provision by provision</h3>
+<p>{len(provisions)} provisions cover every paragraph of Articles 1 to 27, in
+<a href="{lean_href("LeanTsiRailways/Specs/Tel/Articles.lean")}"><code>Specs.Tel.Articles</code></a>: who each binds,
+the processes of Article 2(1) it names, the date from which it applies (Article 27, point by point), its deadline,
+and the provisions it refers to or needs. Theorems check the references against the layout, the dates against
+Article 27 and against what each provision needs, and that freight-only or passenger-only parties get no process of
+the other traffic. That each bearer, process and modal verb is in the words read is tested by evaluation, not proved:
+{status}. Provisions writing &ldquo;telematic stakeholder&rdquo;: {e(variant)}.</p>
+<div class="scroll"><table><thead><tr><th>Provision</th><th>Kind</th><th>Binds</th><th>Processes</th><th>Applies from</th>
+<th>Deadline</th><th>Refers to</th><th>Evidence</th></tr></thead><tbody>{rows}</tbody></table></div>
+<h3>The ERA Ontology and the XSD data and message model (Annex, point 1.4)</h3>
+<p>Point 1.4(2) binds the Agency to ensure that the ERA Ontology is compatible with ERA-TD-105, the
+&ldquo;XSD Data and message model&rdquo; of Appendix C, index [105], and includes it as a subset.
+<a href="{lean_href("LeanTsiRailways/Specs/Tel/DataPresentation.lean")}"><code>Specs.Tel.DataPresentation</code></a>
+proves that generating the XSD from the ontology meets this obligation, that it is not required (an XSD written
+by hand complies when its elements are in the ontology), and that a change of the ontology can break the
+obligation for an XSD that stays as it is, while additions cannot.</p>
+"""
+
+
 def build_tel_section(tel: dict | None) -> str:
     if not tel:
         return ""
@@ -391,7 +427,7 @@ cross-references, generated from the text in <a href="{lean_href("LeanTsiRailway
 Orphan points: {lay["orphans"]}; numbering gaps: {lay["numberingGaps"]}; duplicate numbers: {lay["duplicates"]};
 table of contents against the body: {lay["tocMismatches"]} differences. References that point nowhere:</p>
 <ul>{dangling}</ul>
-"""
+{build_articles(tel)}"""
 
 
 def build_related(related: list[dict]) -> str:

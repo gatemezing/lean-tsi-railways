@@ -150,6 +150,11 @@ def listOccursIn (p : List UInt8) : List UInt8 → Bool
 /-- `p` occurs in `s`. -/
 def occursIn (p s : String) : Bool := listOccursIn (bytes p) (bytes s)
 
+/-- The number of places where `p` starts in `s`. -/
+def countIn (p : List UInt8) : List UInt8 → Nat
+  | [] => 0
+  | c :: cs => (if p.isPrefixOf (c :: cs) then 1 else 0) + countIn p cs
+
 /-- `s` opens with `p`. -/
 def opensWith (p s : String) : Bool := (bytes p).isPrefixOf (bytes s)
 

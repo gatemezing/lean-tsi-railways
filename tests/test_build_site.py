@@ -143,6 +143,21 @@ class Helpers(unittest.TestCase):
             (out / "a.html").write_text('<a href="b.html">x</a><a href="a.html#nope">y</a><a id="ok" href="#ok">z</a>')
             self.assertEqual(sorted(bs.check_links(out)), ["a.html: a.html#nope (no anchor)", "a.html: b.html"])
 
+    def test_articles_table(self):
+        tel = {"articles": [{
+            "place": "Article 9(7)", "kind": "obligation", "bearers": ["infrastructure manager"],
+            "processes": [], "refs": ["Annex, point 1.2"], "appliesFrom": "2026-03-02",
+            "deadline": "2026-09-02", "uses": ["Article 9(1)"], "quotes": ["Fixture <words> & more"]}],
+            "tests": {"kindsQuoted": True, "bearersAndProcessesNamed": True, "variantStakeholder": []}}
+        html = bs.build_articles(tel)
+        self.assertIn("2 September 2026", html)
+        self.assertIn("Article 9(1) (needed)", html)
+        self.assertIn("Fixture &lt;words&gt; &amp; more", html)
+        self.assertRegex(html, r"not proved:\s+pass\.")
+        tel["tests"]["kindsQuoted"] = False
+        self.assertIn("FAIL", bs.build_articles(tel))
+        self.assertEqual(bs.build_articles({}), "")
+
     def test_fmt_date(self):
         self.assertEqual(bs.fmt_date("2026-02-06"), "6 February 2026")
         self.assertEqual(bs.fmt_date(None), "date not recorded")

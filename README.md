@@ -15,10 +15,10 @@ The method is that of [Lean Semantic Web](https://github.com/bio-ontology-resear
 |---|---|
 | TSIs in the register | 10 in force (WAG, INF, PRM, ENE, LOC&PAS, SRT, NOI, CCS, OPE, TEL), 3 repealed acts (TAF, TAP, CCS 2016) |
 | Latest TSI | TEL TSI, Commission Implementing Regulation (EU) 2026/253 of 6 February 2026, which repeals the TAP TSI (Regulation (EU) No 454/2011) and the TAF TSI (Regulation (EU) No 1305/2014) |
-| TEL TSI | Layout generated from the Official Journal text (27 articles, 138 Annex points, 718 cross-references), its dates (entry into force on 2 March 2026, application, deadlines) and repeals; normative content not yet ([`coverage/tel.md`](coverage/tel.md)) |
+| TEL TSI | Layout generated from the Official Journal text (27 articles, 138 Annex points, 718 cross-references), its dates (entry into force on 2 March 2026, application, deadlines) and repeals; the articles, provision by provision (126 provisions: who each binds, its kind, the processes it names, when it applies, its deadline, what it refers to and needs); Annex point 1.4 (the ERA Ontology and the XSD data and message model). The rest of the Annex not yet ([`coverage/tel.md`](coverage/tel.md)) |
 | Register facts read in the Official Journal | The number, date of adoption and repeals of all 13 acts, and the titles of 11, each with the words read and the file they were read in ([`sources/`](sources/README.md)); three amendments. The other amendments are reported by other pages, and marked as such (`Register.Evidence`) |
 | Related acts | RINF (2019/777), the capacity regulation (2026/1184), the TEN-T guidelines (2024/1679) |
-| Flaws reported | 3, not yet reviewed by a second reader ([`defects/`](defects/README.md)): TEL-1, Article 23(b) refers to a missing Article 11(5); TEL-2, a reservation of organisation codes ends before the act was adopted; OPE-A1, a footnote of 2023/1693 cites "2016/91" for 2016/919 |
+| Flaws reported | 4, not yet reviewed by a second reader ([`defects/`](defects/README.md)): TEL-1, Article 23(b) refers to a missing Article 11(5); TEL-2, a reservation of organisation codes ends before the act was adopted; TEL-3, Article 18(6) writes "telematic stakeholder" for the defined "telematics stakeholder"; OPE-A1, a footnote of 2023/1693 cites "2016/91" for 2016/919 |
 
 ## Layout
 
@@ -28,12 +28,12 @@ The method is that of [Lean Semantic Web](https://github.com/bio-ontology-resear
 | [`LeanTsiRailways/Core/Document.lean`](LeanTsiRailways/Core/Document.lean) | Layout of an act (articles, Annex points, appendices, cross-references) and its checks: dangling references, orphan points, numbering gaps, duplicates |
 | [`LeanTsiRailways/Register.lean`](LeanTsiRailways/Register.lean) | The TSI acts, what repeals what, the source and evidence of each fact, and theorems about the register |
 | [`LeanTsiRailways/Related.lean`](LeanTsiRailways/Related.lean) | Acts that bear on the TSIs: RINF, capacity, TEN-T |
-| [`LeanTsiRailways/Specs/Tel.lean`](LeanTsiRailways/Specs/Tel.lean) | TEL TSI: identity, dates, defects; [`Specs/Tel/Text.lean`](LeanTsiRailways/Specs/Tel/Text.lean) is its layout, generated from the text |
+| [`LeanTsiRailways/Specs/Tel.lean`](LeanTsiRailways/Specs/Tel.lean) | TEL TSI: identity, dates, defects; [`Specs/Tel/Text.lean`](LeanTsiRailways/Specs/Tel/Text.lean) is its layout, generated from the text; [`Specs/Tel/Articles.lean`](LeanTsiRailways/Specs/Tel/Articles.lean) its articles, provision by provision; [`Specs/Tel/DataPresentation.lean`](LeanTsiRailways/Specs/Tel/DataPresentation.lean) Annex point 1.4, the ERA Ontology and the XSD model |
 | [`LeanTsiRailways/Export.lean`](LeanTsiRailways/Export.lean), [`Main.lean`](Main.lean) | `lake exe tsi-export`: the register, the checks and every quoted source as JSON, for the site and the source check |
 | [`LeanTsiRailwaysTests/`](LeanTsiRailwaysTests/) | Lean tests, including mutation tests of the register checks and a module generated from a synthetic fixture |
 | [`AuditAxioms.lean`](AuditAxioms.lean) | Fails if any theorem depends on `sorry`, `native_decide` or an axiom other than `propext`, `Classical.choice`, `Quot.sound` |
 | [`tools/oj_extract.py`](tools/oj_extract.py) | Official Journal text → layout as Lean data and a JSON report |
-| [`tools/verify_sources.py`](tools/verify_sources.py) | Checks every quote against its file in `sources/`, and the file against `sources/SHA256SUMS` |
+| [`tools/verify_sources.py`](tools/verify_sources.py) | Checks every quote against its file in `sources/`, every recorded word count (how many times the act says "XSD"), and the file against `sources/SHA256SUMS` |
 | [`tools/build_site.py`](tools/build_site.py) | The static site: overview, flaws (with filters), specifications, coverage, Lean sources with line anchors |
 | [`coverage/`](coverage/README.md), [`defects/`](defects/README.md), [`sources/`](sources/README.md) | Coverage per act, flaw reports, the texts used |
 | [`tests/`](tests/) | Python tests of the extractor, the source check and the site builder |
