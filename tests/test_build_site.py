@@ -158,6 +158,24 @@ class Helpers(unittest.TestCase):
         self.assertIn("FAIL", bs.build_articles(tel))
         self.assertEqual(bs.build_articles({}), "")
 
+    def test_annex_tables(self):
+        tel = {"annex": {
+            "provisions": [{"place": "point 2.3.2(2)", "kind": "obligation", "bearers": ["applicant"],
+                            "quotes": ["To request a path, <the applicant> shall send"]}],
+            "exchanges": [{"place": "point 2.3.2(2)", "senders": ["applicant"],
+                           "messages": ["PathRequestMessage"], "receivers": []}],
+            "tests": {"kindsQuoted": True, "bearersNamed": True, "messagesNamed": True,
+                      "citationsQuoted": True, "misprinted": ["point 2.6.5(2)"]}}}
+        html = bs.build_annex(tel)
+        self.assertIn("1 provisions", html)
+        self.assertIn("PathRequestMessage", html)
+        self.assertIn("&lt;the applicant&gt;", html)
+        self.assertRegex(html, r"not proved:\s+pass\.")
+        self.assertIn("point 2.6.5(2)", html)
+        tel["annex"]["tests"]["messagesNamed"] = False
+        self.assertIn("FAIL", bs.build_annex(tel))
+        self.assertEqual(bs.build_annex({}), "")
+
     def test_fmt_date(self):
         self.assertEqual(bs.fmt_date("2026-02-06"), "6 February 2026")
         self.assertEqual(bs.fmt_date(None), "date not recorded")

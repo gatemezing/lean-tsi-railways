@@ -163,7 +163,8 @@ theorem definitions_numbered :
 
 /-! ## Who the articles bind -/
 
-/-- The parties the articles bind or permit to act. -/
+/-- The parties the act binds or permits to act: those of the articles, then those that only
+    the Annex names (from `applicant` on). -/
 inductive Actor where
   | telematicsStakeholder
   | infrastructureManager
@@ -185,16 +186,34 @@ inductive Actor where
   | nationalContactPoint
   | workingParty
   | databaseManager
+  | applicant
+  | allocationBody
+  | vehicleKeeper
+  | iluKeeper
+  | wagonKeeper
+  | distributor
+  | retailer
+  | issuer
+  | ticketControlOrganisation
+  | accessibilityEntity
   deriving DecidableEq, Repr
 
 namespace Actor
 
-def all : List Actor :=
+/-- The parties the articles bind or permit to act. -/
+def inArticles : List Actor :=
   [.telematicsStakeholder, .infrastructureManager, .freightFacilityOperator,
    .serviceFacilityOperator, .railwayUndertaking, .passengerRailwayUndertaking,
    .freightRailwayUndertaking, .leadRailwayUndertaking, .stationManager, .competentAuthority,
    .dataHolder, .passengerOrganisation, .unionBody, .publicSectorBody, .agency, .commission,
    .memberState, .nationalContactPoint, .workingParty, .databaseManager]
+
+/-- The parties that only the Annex binds or permits to act. -/
+def onlyInAnnex : List Actor :=
+  [.applicant, .allocationBody, .vehicleKeeper, .iluKeeper, .wagonKeeper, .distributor,
+   .retailer, .issuer, .ticketControlOrganisation, .accessibilityEntity]
+
+def all : List Actor := inArticles ++ onlyInAnnex
 
 /-- The party, as the act names it (the term of Article 3 where it defines one). -/
 def term : Actor → String
@@ -219,6 +238,17 @@ def term : Actor → String
   | .nationalContactPoint => "national contact point"
   | .workingParty => "working party"
   | .databaseManager => "stakeholder managing an existing database"
+  | .applicant => "applicant"
+  | .allocationBody => "allocation body"
+  | .vehicleKeeper => "vehicle keeper"
+  | .iluKeeper => "keeper of intermodal loading units"
+  | .wagonKeeper => "keeper of freight wagons"
+  | .distributor => "distributor"
+  | .retailer => "retailer"
+  | .issuer => "issuer"
+  | .ticketControlOrganisation => "ticket control organisation"
+  | .accessibilityEntity =>
+      "entity in charge of collecting, maintaining and exchanging accessibility data"
 
 /-- What the words of a provision that binds the party contain, case and spaces ignored: the
     term, or the part of it that singular and plural share ("rail freight service facilit"
@@ -232,7 +262,19 @@ def words : Actor → String
   | .nationalContactPoint => "NCP"
   | .workingParty => "working part"
   | .databaseManager => "stakeholders managing those databases"
+  | .allocationBody => "allocation bod"
+  | .accessibilityEntity => "entity in charge of collecting"
   | a => a.term
+
+/-- Other forms the Annex uses for the party: "holder of that data" (point 2.1.7(1)), "ILU
+    keepers", and two misprints, "Stations managers" (point 4.2.2.1(1)) and "railways
+    undertaking" (point 3.2.3(4)), so that the misprints do not hide the bearer. -/
+def alt : Actor → List String
+  | .dataHolder => ["holder of"]
+  | .iluKeeper => ["ILU keeper", "keeper of ILUs", "keepers of ILUs"]
+  | .stationManager => ["Stations manager"]
+  | .railwayUndertaking => ["railways undertaking"]
+  | _ => []
 
 /-- The point of Article 3 that defines the term, if any. -/
 def defined : Actor → Option Nat
@@ -242,12 +284,19 @@ def defined : Actor → Option Nat
   | .publicSectorBody => some 11
   | .dataHolder => some 12
   | .stationManager => some 23
+  | .applicant => some 32
+  | .distributor => some 38
+  | .issuer => some 40
+  | .retailer => some 42
+  | .ticketControlOrganisation => some 46
   | _ => none
 
 /-- The traffic the term itself limits the party to. -/
 def traffic : Actor → Traffic
   | .freightFacilityOperator | .freightRailwayUndertaking => .freight
   | .passengerRailwayUndertaking | .passengerOrganisation => .passenger
+  | .iluKeeper | .wagonKeeper => .freight
+  | .distributor | .retailer | .issuer | .ticketControlOrganisation => .passenger
   | _ => .both
 
 end Actor
@@ -324,11 +373,12 @@ def article : Nat :=
   | .article n | .paragraph n _ => n
   | _ => 0
 
-/-- "Article 17(2)(b)(ii)", "Article 22". -/
+/-- "Article 17(2)(b)(ii)", "Article 22", "point 2.3.4(2)". -/
 def place : String :=
   let base := match p.target with
     | .paragraph n k => s!"Article {n}({k})"
     | .article n => s!"Article {n}"
+    | .point n => s!"point {n.render}"
     | _ => "?"
   if (bytes p.part).isEmpty then base
   else if (bytes p.part).head? == some 40 then base ++ p.part else base ++ ", " ++ p.part
@@ -345,7 +395,7 @@ def kindQuoted : Bool :=
 
 /-- Every bearer and every process is named in the words read (case and spaces ignored). -/
 def named : Bool :=
-  p.bearers.all (fun a => listOccursIn (foldCase a.words) (foldCase p.words)) &&
+  p.bearers.all (fun a => (a.words :: a.alt).any fun w => listOccursIn (foldCase w) (foldCase p.words)) &&
     p.processes.all (fun x => listOccursIn (foldCase x.name) (foldCase p.words))
 
 /-- The deadline exists and is printed in the words read ("2 December 2026"). -/
@@ -361,11 +411,13 @@ def filed : Bool :=
 def trafficConsistent : Bool :=
   p.bearers.all fun a => p.processes.all fun x => a.traffic.admits x.traffic
 
-/-- The provision is a paragraph, or an article without numbered paragraphs, of the act. -/
+/-- The provision is a paragraph, or an article without numbered paragraphs, or a point of the
+    Annex, of the act. -/
 def located : Bool :=
   match p.target with
   | .paragraph n k => Text.text.resolves (.paragraph n k)
   | .article n => Text.articles.any fun a => a.no == n && a.paragraphs.isEmpty
+  | .point n => Text.text.resolves (.point n)
   | _ => false
 
 /-- `u` names this provision: its paragraph, or its article. -/
@@ -1089,9 +1141,11 @@ theorem cooperation_matches_applications :
         ((at? c).map (·.bearers)).getD [])) = true := by
   decide +kernel
 
-/-- Every party listed binds or is permitted by some provision. -/
+/-- Every party of the articles binds or is permitted by some provision of the articles (the
+    parties only the Annex names are checked in `Specs.Tel.Annex`). -/
 theorem every_actor_acts :
-    Actor.all.all (fun a => provisions.any (·.bearers.contains a)) = true := by decide +kernel
+    Actor.inArticles.all (fun a => provisions.any (·.bearers.contains a)) = true := by
+  decide +kernel
 
 /-- The parties the articles bind whose term Article 3 does not define.  Their meaning comes
     from elsewhere (other acts; Article 13 for the lead railway undertaking, Article 20(1) for

@@ -2,6 +2,7 @@ import LeanTsiRailways.Register
 import LeanTsiRailways.Related
 import LeanTsiRailways.Specs.Tel
 import LeanTsiRailways.Specs.Tel.DataPresentation
+import LeanTsiRailways.Specs.Tel.Annex
 
 /-!
   # Export for the web site
@@ -110,6 +111,33 @@ def provisionJ (p : Specs.Tel.Articles.Provision) : J :=
         ("uses", .arr (p.uses.map fun t => .str (targetLabel t))),
         ("quotes", .arr (p.sources.map fun s => .str s.quote))]
 
+/-- One provision of sections 2 to 4 of the Annex (Article 27 gives no date to any point of
+    the Annex, so no date of application is given). -/
+def annexProvisionJ (p : Specs.Tel.Articles.Provision) : J :=
+  .obj [("place", .str p.place), ("kind", .str p.kind.name),
+        ("bearers", .arr (p.bearers.map fun a => .str a.term)),
+        ("quotes", .arr (p.sources.map fun s => .str s.quote))]
+
+/-- One exchange of messages of sections 2 to 4. -/
+def exchangeJ (x : Specs.Tel.Annex.Exchange) : J :=
+  let place := ((Specs.Tel.Annex.at? Specs.Tel.Annex.provisions x.point x.part).map
+    (·.place)).getD s!"point {x.point.render}"
+  .obj [("place", .str place), ("senders", .arr (x.senders.map fun a => .str a.term)),
+        ("messages", .arr (x.messages.map fun m => .str m.name)),
+        ("receivers", .arr (x.receivers.map fun a => .str a.term))]
+
+/-- Sections 2 to 4 of the Annex of the TEL TSI. -/
+def annexJ : J :=
+  .obj [("provisions", .arr (Specs.Tel.Annex.provisions.map annexProvisionJ)),
+        ("exchanges", .arr (Specs.Tel.Annex.exchanges.map exchangeJ)),
+        ("tests", .obj [
+          ("kindsQuoted", .bool Specs.Tel.Annex.kindsQuoted),
+          ("bearersNamed", .bool Specs.Tel.Annex.bearersNamed),
+          ("messagesNamed", .bool Specs.Tel.Annex.messagesNamed),
+          ("citationsQuoted", .bool Specs.Tel.Annex.citationsQuoted),
+          ("misprinted", .arr (Specs.Tel.Annex.misprinted.map fun m =>
+            .str s!"point {m.1.render}{m.2}"))])]
+
 def occurrencesJ (o : Occurrences) : J :=
   .obj [("file", .str o.file), ("word", .str o.word), ("count", .num o.count),
         ("places", .arr (o.places.map fun s => .str s.note))]
@@ -122,6 +150,7 @@ def telJ : J :=
         ("application", .arr (Specs.Tel.application.map datedJ)),
         ("deadlines", .arr (Specs.Tel.deadlines.map datedJ)),
         ("articles", .arr (Specs.Tel.Articles.provisions.map provisionJ)),
+        ("annex", annexJ),
         ("tests", .obj [
           ("kindsQuoted", .bool Specs.Tel.Articles.kindsQuoted),
           ("bearersAndProcessesNamed", .bool Specs.Tel.Articles.bearersAndProcessesNamed),
@@ -140,7 +169,8 @@ def telJ : J :=
 /-- Every source quoted anywhere, for `tools/verify_sources.py`. -/
 def allSources : List Source :=
   register.flatMap (·.sources) ++ related.flatMap (·.sources) ++ Specs.Tel.sources ++
-    Specs.Tel.Articles.sources ++ Specs.Tel.DataPresentation.sources ++ defectSources
+    Specs.Tel.Articles.sources ++ Specs.Tel.DataPresentation.sources ++ Specs.Tel.Annex.sources ++
+    defectSources
 
 def entryJ (e : TsiAct) : J :=
   .obj [("tsi", .str e.tsi.abbrev), ("subject", .str e.tsi.subject), ("act", actJ e.act),

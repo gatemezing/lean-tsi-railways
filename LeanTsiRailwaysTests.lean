@@ -4,3 +4,4 @@ import LeanTsiRailwaysTests.Document
 import LeanTsiRailwaysTests.Export
 import LeanTsiRailwaysTests.Generated.Synthetic
 import LeanTsiRailwaysTests.Articles
+import LeanTsiRailwaysTests.Annex

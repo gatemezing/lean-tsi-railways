@@ -45,3 +45,4 @@ elab "#audit_axioms " ns:ident : command => do
 #audit_axioms LeanTsiRailways.Specs.Tel
 #audit_axioms LeanTsiRailwaysTests.Generated.Synthetic
 #audit_axioms LeanTsiRailwaysTests.Articles
+#audit_axioms LeanTsiRailwaysTests.Annex

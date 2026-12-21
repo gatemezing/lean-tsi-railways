@@ -405,6 +405,43 @@ obligation for an XSD that stays as it is, while additions cannot.</p>
 """
 
 
+def build_annex(tel: dict) -> str:
+    """The provisions and message exchanges of sections 2 to 4 of the Annex, as
+    `Specs.Tel.Annex` records them."""
+    annex = tel.get("annex") or {}
+    provisions = annex.get("provisions") or []
+    if not provisions:
+        return ""
+    rows = "".join(
+        f'<tr><td>{e(p["place"])}</td><td>{e(p["kind"])}</td><td>{e(", ".join(p["bearers"])) or "&mdash;"}</td>'
+        f'<td><details><summary>Words read</summary>{"".join(f"<q>{e(q)}</q> " for q in p["quotes"])}</details></td></tr>'
+        for p in provisions)
+    xrows = "".join(
+        f'<tr><td>{e(x["place"])}</td><td>{e(", ".join(x["senders"]))}</td><td>{e(", ".join(x["messages"]))}</td>'
+        f'<td>{e(", ".join(x["receivers"])) or "&mdash;"}</td></tr>'
+        for x in annex.get("exchanges", []))
+    tests = annex.get("tests", {})
+    status = ("pass" if all(tests.get(k) for k in ("kindsQuoted", "bearersNamed", "messagesNamed", "citationsQuoted"))
+              else "FAIL")
+    misprinted = ", ".join(tests.get("misprinted", [])) or "none"
+    return f"""
+<h3>The Annex, sections 2 to 4, provision by provision</h3>
+<p>{len(provisions)} provisions cover every point of sections 2 (capacity management, train preparation, traffic
+management), 3 (freight wagons) and 4 (rail ticketing and passenger travel information) that has words of its own,
+in <a href="{lean_href("LeanTsiRailways/Specs/Tel/Annex.lean")}"><code>Specs.Tel.Annex</code></a>. Theorems check
+that every point is translated, that every message exchanged is specified and cites the index of Appendix C the
+layout finds there, that replies go back to the sender, that the open points of the text are those of Appendix B,
+and that the Annex binds the parties of the articles that refer to it. That each modal verb, bearer, message and
+receiver is in the words read is tested by evaluation, not proved: {status}. Places that misprint a message name:
+{e(misprinted)}.</p>
+<div class="scroll"><table><thead><tr><th>Provision</th><th>Kind</th><th>Binds</th><th>Evidence</th></tr></thead>
+<tbody>{rows}</tbody></table></div>
+<h3>Who sends which message to whom</h3>
+<div class="scroll"><table><thead><tr><th>Provision</th><th>Senders</th><th>Messages</th><th>Receivers</th></tr></thead>
+<tbody>{xrows}</tbody></table></div>
+"""
+
+
 def build_tel_section(tel: dict | None) -> str:
     if not tel:
         return ""
@@ -427,7 +464,8 @@ cross-references, generated from the text in <a href="{lean_href("LeanTsiRailway
 Orphan points: {lay["orphans"]}; numbering gaps: {lay["numberingGaps"]}; duplicate numbers: {lay["duplicates"]};
 table of contents against the body: {lay["tocMismatches"]} differences. References that point nowhere:</p>
 <ul>{dangling}</ul>
-{build_articles(tel)}"""
+{build_articles(tel)}
+{build_annex(tel)}"""
 
 
 def build_related(related: list[dict]) -> str:

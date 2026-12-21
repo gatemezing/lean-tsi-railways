@@ -52,6 +52,107 @@
     ]
   },
   {
+    "id": "TEL-4",
+    "tsi": "TEL",
+    "section": "Annex, Appendix B",
+    "title": "Appendix B gives four open points under subpoints that do not state them",
+    "kind": "minor",
+    "effect": "na",
+    "passage": "4.5.1(7) Combination of rail products by the distributor or the retailer, and communications between them",
+    "lean": "LeanTsiRailways.Specs.Tel.Annex.tel4_appendix_b_subpoints",
+    "earlier_reports": "None found: the web search of 21 December 2026 found no corrigendum to Implementing Regulation (EU) 2026/253; EUR-Lex was not checked directly.",
+    "analysis": [
+      "Appendix B prints 3.2.1.1(4), 3.2.1.3(5), 4.5.1(7) and 4.5.1(8). The open points stand in 3.2.1.1(2), 3.2.1.3(4), 4.5.1(8) and 4.5.1(9): point 3.2.1.1 has subpoints (1) and (2) only, point 3.2.1.3 subpoints (1) to (4). Checked on renderings of pages 49, 50, 65 and 75 of OJ L, 2026/253.",
+      "The 19 open points that sections 2 to 4 state and the 19 rows of Appendix B for those sections match one to one, each row at the point of its open point, paired by the subject both name (theorem appendix_b_lists_the_open_points); only these four rows print another subpoint. A fifth difference is not a flaw on its own: the open point of point 4.3.2 is an unnumbered paragraph after subpoint (2), which Appendix B cites as 4.3.2(2).",
+      "Read literally, Appendix B lists as an open point subpoint 4.5.1(7), an obligation of distributors and retailers to have issuers report ticket combinations, and two subpoints that do not exist. The subject column makes the intended rows clear, hence a minor flaw; the shift by one or two suggests a numbering carried over from a draft.",
+      "Not yet reviewed by a second reader, as the method requires before a flaw is confirmed."
+    ]
+  },
+  {
+    "id": "TEL-5",
+    "tsi": "TEL",
+    "section": "Annex, point 2.3.4(5)",
+    "title": "Point 2.3.4(5) has the applicant confirm a path under point (1), which only specifies the message",
+    "kind": "minor",
+    "effect": "na",
+    "passage": "A train path confirmed by the applicant in accordance with point (1) whose confirmation of receipt has been acknowledged by the receiving infrastructure manager in accordance with point (3) is considered as allocated and corresponding capacity rights are to be considered by both parties as granted.",
+    "lean": "LeanTsiRailways.Specs.Tel.Annex.tel5_confirmation_is_point_2",
+    "earlier_reports": "None found: the web search of 21 December 2026 found no corrigendum to Implementing Regulation (EU) 2026/253; EUR-Lex was not checked directly.",
+    "analysis": [
+      "Point 2.3.4(1) says the 'PathConfirmedMessage' shall be in accordance with Appendix C, index [1]; it binds no one. The applicant sends the 'PathConfirmedMessage' under point 2.3.4(2), the only provision of sections 2 to 4 under which that message is sent. The reference in the same sentence to point (3), for the acknowledgement, is right. Checked on a rendering of page 40.",
+      "The intended reading (point (2)) is clear, hence a minor flaw.",
+      "Not yet reviewed by a second reader, as the method requires before a flaw is confirmed."
+    ]
+  },
+  {
+    "id": "TEL-6",
+    "tsi": "TEL",
+    "section": "Annex, point 4.4.1(5)",
+    "title": "Point 4.4.1(5) refers to itself for the websites and applications that display the conditions of carriage",
+    "kind": "minor",
+    "effect": "nottested",
+    "passage": "Website and mobile applications used to display the conditions of carriage pursuant to points (4) and (5) shall be perceivable, operable, understandable and robust in accordance with the requirements for accessibility set out in the specifications referenced in Appendix C, index [P.6].",
+    "lean": "LeanTsiRailways.Specs.Tel.Annex.tel6_point_4_4_1_5_cites_itself",
+    "earlier_reports": "None found: the web search of 21 December 2026 found no corrigendum to Implementing Regulation (EU) 2026/253; EUR-Lex was not checked directly.",
+    "analysis": [
+      "The provisions that make someone display the conditions of carriage are point 4.4.1(3) (each railway undertaking, on its official website) and point 4.4.1(4) (retailers, on their website and mobile applications). Point (5) is the accessibility requirement itself and binds no one. Checked on a rendering of page 62.",
+      "Read literally, the requirements of index [P.6] cover the retailers' websites and applications and not the railway undertakings' official websites of point (3). Point 4.4.1(6) separately requires the presentation of the conditions of carriage to be accessible, which limits the effect; the likely intended reference is to points (3) and (4).",
+      "Not tested: whether railway undertakings' websites are assessed against index [P.6].",
+      "Not yet reviewed by a second reader, as the method requires before a flaw is confirmed."
+    ]
+  },
+  {
+    "id": "TEL-7",
+    "tsi": "TEL",
+    "section": "Annex, point 4.9(d)",
+    "title": "Point 4.9(d) refers to the messages of point 2.6.1(1), which names none; they are listed in point 2.6.1(2)",
+    "kind": "minor",
+    "effect": "na",
+    "passage": "for data relating to passenger travel information during the train journey, including dynamic travel and traffic data in accordance with Article 5 of Delegated Regulation (EU) 2017/1926: index [P.5] based on information contained in the messages referred to in point 2.6.1(1).",
+    "lean": "LeanTsiRailways.Specs.Tel.Annex.tel7_messages_are_in_point_2_6_1_2",
+    "earlier_reports": "None found: the web search of 21 December 2026 found no corrigendum to Implementing Regulation (EU) 2026/253; EUR-Lex was not checked directly.",
+    "analysis": [
+      "Point 2.6.1(1) says what train traffic data contains, compared with working timetable data; it names no message. Point 2.6.1(2) lists the four 'train traffic messages'. Point 2.6.1(8), which sends to point 4.9(d), speaks of the data contained in 'train traffic messages'. Checked on a rendering of page 71.",
+      "The intended reading (point 2.6.1(2)) is clear, hence a minor flaw.",
+      "Not yet reviewed by a second reader, as the method requires before a flaw is confirmed."
+    ]
+  },
+  {
+    "id": "TEL-8",
+    "tsi": "TEL",
+    "section": "Annex, points 2.6.5(2) and 2.6.6(2)(a)",
+    "title": "Two places misprint the name of the message they require: ‘TrainDelay CauseMessage’ and ‘TrainRunningInterruptionMessage;",
+    "kind": "minor",
+    "effect": "na",
+    "passage": "shall send a ‘TrainDelay CauseMessage’ to provide information",
+    "lean": "LeanTsiRailways.Specs.Tel.Annex.tel8_message_names_misprinted",
+    "earlier_reports": "None found: the web search of 21 December 2026 found no corrigendum to Implementing Regulation (EU) 2026/253; EUR-Lex was not checked directly.",
+    "analysis": [
+      "Point 2.6.5(1) specifies the 'TrainDelayCauseMessage'; point 2.6.5(2) requires sending a 'TrainDelay CauseMessage', with a space. Point 2.6.6(2)(a) requires 'a ‘TrainRunningInterruptionMessage;', with no closing quotation mark. Both checked on a rendering of page 46.",
+      "Of the 46 exchanges recorded in sections 2 to 4, these are the only two whose words do not print each message name between quotation marks as its specification does, or use the collective name the Annex introduces (Specs.Tel.Annex.misprinted, a #guard test).",
+      "The message names are identifiers of the catalogue of Appendix C, index [1]; the intended names are clear, hence a minor flaw.",
+      "Not yet reviewed by a second reader, as the method requires before a flaw is confirmed."
+    ]
+  },
+  {
+    "id": "TEL-9",
+    "tsi": "TEL",
+    "section": "Annex, point 4.2.2.2(a)",
+    "title": "The rule for connection times within a station starts with a kind of minimum connection time that the table of point 4.2.2.1 does not provide",
+    "kind": "minor",
+    "effect": "nottested",
+    "passage": "where a minimum connection time is established for a specific pair of outbound and inbound passenger transport services, it shall be applied by station managers, railway undertakings, distributors and retailers as the minimum connection time between those services;",
+    "lean": "LeanTsiRailways.Specs.Tel.Annex.tel9_service_pair_not_in_table",
+    "earlier_reports": "None found: the web search of 21 December 2026 found no corrigendum to Implementing Regulation (EU) 2026/253; EUR-Lex was not checked directly.",
+    "analysis": [
+      "Point 4.2.2.1(1): station managers 'shall establish in accordance with the following table the minimum connection times'. The table (rendered on pages 58 and 59) lists, within one station, a default time (mandatory) and times for a type of service operated by an undertaking, for a type of service, and for an undertaking (optional). Point 4.2.2.2 applies, in order, a time for a pair of services, then those three, then the default; the first has no row in the table. Between two stations the rule of point 4.2.2.3 and the table list the same four kinds.",
+      "Point 4.2.2(2), which lists what connection time data contain, has no time for a pair of services either. So point 4.2.2.2(a) applies only to times established outside the table, if any.",
+      "Limited effect, hence a minor flaw: because the default time is mandatory within a station, a minimum connection time always applies there (theorem within_station_always_applies).",
+      "Not tested: whether station managers publish times for pairs of services.",
+      "Not yet reviewed by a second reader, as the method requires before a flaw is confirmed."
+    ]
+  },
+  {
     "id": "OPE-A1",
     "tsi": "OPE",
     "section": "Implementing Regulation (EU) 2023/1693, footnote (5)",

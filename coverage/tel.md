@@ -17,18 +17,26 @@ dates, defects), [`LeanTsiRailways/Specs/Tel/Text.lean`](../LeanTsiRailways/Spec
 [`LeanTsiRailways/Specs/Tel/Articles.lean`](../LeanTsiRailways/Specs/Tel/Articles.lean) (the
 articles, provision by provision),
 [`LeanTsiRailways/Specs/Tel/DataPresentation.lean`](../LeanTsiRailways/Specs/Tel/DataPresentation.lean)
-(Annex, point 1.4: the ERA Ontology and the XSD model), register entry in
+(Annex, point 1.4: the ERA Ontology and the XSD model),
+[`LeanTsiRailways/Specs/Tel/Annex.lean`](../LeanTsiRailways/Specs/Tel/Annex.lean) and
+[`Annex/Section2.lean`](../LeanTsiRailways/Specs/Tel/Annex/Section2.lean),
+[`Annex/Section3.lean`](../LeanTsiRailways/Specs/Tel/Annex/Section3.lean),
+[`Annex/Section4.lean`](../LeanTsiRailways/Specs/Tel/Annex/Section4.lean) (Annex, sections 2 to 4,
+provision by provision, with the messages, open points and other cross-checks), register entry in
 [`LeanTsiRailways/Register.lean`](../LeanTsiRailways/Register.lean).
 
 ## Summary
 
-32 rows: 28 full, 3 simplified, 0 parameter, 1 not yet. The identity, repeals, dates and layout of
+54 rows: 46 full, 7 simplified, 0 parameter, 1 not yet. The identity, repeals, dates and layout of
 the act are translated, and so are the articles, provision by provision: 126 provisions (84
 obligations, 10 permissions, 9 requirements without a named bearer, 4 exceptions, 19 rules), each
 with who it binds, the processes it names, the date from which it applies, its deadline, the
-provisions it refers to and those it needs, and the words read. What each obligation requires in
-substance is given by the words read, not translated; the Annex is translated only for point 1.4
-(the ERA Ontology and the XSD model).
+provisions it refers to and those it needs, and the words read. Sections 2 to 4 of the Annex are
+translated the same way, in 339 provisions, with the messages they specify and who sends them to
+whom, the wagon events, the minimum connection times, the time limits, the licences and the open
+points, checked against Appendix B and against the articles; six defects were found (TEL-4 to
+TEL-9). What each obligation requires in substance is given by the words read, not translated;
+of section 1 of the Annex, points 1.2.1(2) and 1.4 are translated.
 
 ## Coverage table
 
@@ -65,7 +73,29 @@ substance is given by the words read, not translated; the Annex is translated on
 | Articles 4-26 | Parties bound whose term Article 3 does not define | `Specs.Tel.Articles.bearers_without_definition` | full | 14 parties, among them the infrastructure manager, the railway undertaking and the Agency. Where their meaning comes from is not checked. |
 | Article 18(6) | "a telematic stakeholder" | `Specs.Tel.Articles.tel3_telematic_stakeholder` | full | Defect TEL-3 (minor): not the defined term. |
 | Annex 1.4, Appendix C [1] and [105], Appendix D.1(1)(d) | The ERA Ontology must be compatible with, and include as a subset, the XSD data and message model ERA-TD-105; generating the XSD from the ontology is sufficient, not required | `Specs.Tel.DataPresentation` (`what_the_act_says`, `generated_complies`, `handwritten_complies`, `generation_not_required`, `change_can_break_fixed_xsd`, `additions_keep_fixed_xsd`, `xsd_mentions`) | simplified | The ontology and the XSD model are read as lists of named, defined elements; how OWL classes or XSD types map to them is not modelled. The act mentions XSD twice, counted in the file by `tools/verify_sources.py`. |
-| Annex, other points | Normative content: the data exchanges of sections 2 to 4, the testing procedures | | not yet | |
+| Annex, sections 2-4 | Every point with words of its own has a provision, and every provision is a point of the act | `Specs.Tel.Annex.every_point_translated` | full | 339 provisions (137 in section 2, 81 in section 3, 121 in section 4); the 17 points that are headings only have sub-points. A subpoint is split where a lettered item or a later sentence adds a bearer or a kind. |
+| Annex, sections 2-4 | Who each provision binds and its kind | `Specs.Tel.Annex.provisions`, `kindsQuoted`, `bearersNamed` | simplified | 178 obligations, 15 permissions, 95 requirements without a named bearer, 3 exceptions, 48 rules (descriptions, open points, effects). The bearers and the modal verb must occur in the words read (`#guard` tests). The words of each provision were cut from the point by a script, at the end of its first sentence or at 450 characters, and checked against the PDF; kind and bearers are read by hand. What each obligation requires is the words read. |
+| Annex, sections 2-4 | A party limited to freight or passenger traffic is bound only in the section of that traffic | `Specs.Tel.Annex.traffic_consistent` | full | Section 3 concerns freight (point 3), section 4 passengers (point 4.1(1)). |
+| Annex, sections 2-4 | Parties only the Annex binds: applicant, allocation body, vehicle keeper, keepers of ILUs and of freight wagons, distributor, retailer, issuer, ticket control organisation, the entity in charge of accessibility data | `Specs.Tel.Articles.Actor.onlyInAnnex`, `Specs.Tel.Annex.every_actor_acts`, `Specs.Tel.Articles.defined_terms` | full | Five of them are defined in Article 3 (points 32, 38, 40, 42, 46). |
+| Annex 2.3, 2.5, 2.6, 3.1.1, 3.2.1, 3.2.3, 4.6.4.1 | The 20 messages: the subpoint that specifies each, by Appendix C index [1] or [B.14]; who sends which to whom (46 exchanges) | `Specs.Tel.Annex.specs`, `exchanges`, `specs_in_layout`, `exchanges_bound`, `messagesNamed` | simplified | Each exchange is an obligation or permission of its senders; its words name the messages and receivers; the index is the one the extractor finds at that point. A receiver the provision does not name is left empty (the wagon events of 3.2.1.4 to 3.2.1.13 send "in accordance with point 3.2.1.2 (2)"). What a message contains is not translated. |
+| Annex 2.3.2-2.3.8 | Replies go back to the sender; the receipt of every message of capacity allocation is acknowledged | `Specs.Tel.Annex.replies_swap`, `path_messages_acknowledged`, `receipt_confirmation_points` | full | The 'PathConfirmedMessage' is acknowledged by a 'PathDetailsMessage' (2.3.4(3)), the others by a 'ReceiptConfirmationMessage' (2.3.8). |
+| Annex 2.6.6(3) | The railway undertaking sends the messages of point (2)(a) and (b) | `Specs.Tel.Annex.disruption_messages_by_reference` | full | |
+| Annex 2.1.2-2.1.7 | Object identifiers: who specifies and who sends each | `Specs.Tel.Annex.objects`, `objects_bound`, `objects_flow` | full | What the infrastructure manager specifies it sends to the applicant; what the lead railway undertaking specifies the applicant sends. |
+| Annex, sections 2-3 | Places that name a message with the point that specifies it | `Specs.Tel.Annex.citations`, `citations_agree`, `citationsQuoted` | full | 17 citations. |
+| Annex 3.2.1.3-3.2.1.13, 3.2.3(3), 3.3.4.2-3.3.4.6 | The 11 event types of the 'WagonStatusMessage' and who reports each; the WIMO statuses and who registers them | `Specs.Tel.Annex.events`, `events_fill_range`, `event_reporters_bound`, `interchange_reported_by_both`, `forecast_events_cited`, `statuses_follow_events` | full | |
+| Annex 4.2.2.1-4.2.2.3 | Minimum connection times: the table, and the rules that choose the time applied | `Specs.Tel.Annex.table`, `withinRule`, `betweenRule`, `applied`, `within_station_always_applies`, `between_stations`, `rules_are_provisions` | simplified | The levels only, not the times. Which group (within one station, between two stations) each row of the table belongs to was read on a rendering of pages 58 and 59: the text runs the groups together at the page break. |
+| Annex 4.2.2.2(a) | A minimum connection time for a pair of services | `Specs.Tel.Annex.tel9_service_pair_not_in_table` | full | Defect TEL-9 (minor): the table of 4.2.2.1 has no such row. |
+| Annex 2.5.1(16), 2.6.4(3), 2.7, 4.2.1-4.4.1 | Time limits (hours, minutes, days, weeks, months, years) | `Specs.Tel.Annex.timings`, `ticketing_time_limits`, `tariff_data_kept_for_no_set_time` | full | Timetable data, connection times and tariffs are due one week after the final working timetable; tariff data are the only ticketing data with no time for which access must be kept (an observation). |
+| Annex, sections 3-4 | Indexes of Appendix C cited | `Specs.Tel.Annex.indexCites`, `index_cites_in_layout`, `point_4_9_agrees` | full | Point 4.9 sends to the same indexes as points 4.2, 4.3 and 4.7.1.1(2). |
+| Annex, sections 2-4 | Licences under which access is granted | `Specs.Tel.Annex.grants`, `station_information_licences` | simplified | 14 grants. The alternatives ("any other equivalent or less restrictive open licence", agreed access conditions) are not represented, nor what the licences permit. |
+| Annex, sections 2-4, Appendix B | Open points: the 19 the text states and the 19 rows of Appendix B for those sections | `Specs.Tel.Annex.openPoints`, `open_points_are_rules`, `appendix_b_lists_the_open_points`, `tel4_appendix_b_subpoints` | full | Defect TEL-4 (minor): four rows print a subpoint that does not state the open point. |
+| Articles 5, 6, 15 and the Annex | The Annex binds the parties of the article that refers to it | `Specs.Tel.Annex.annex_bearers_within_articles` | full | Eleven pairs; the only addition is "other data holders" in 2.6.1(3). |
+| Annex 2.3.4(5) | "confirmed by the applicant in accordance with point (1)" | `Specs.Tel.Annex.tel5_confirmation_is_point_2` | full | Defect TEL-5 (minor): the applicant confirms under point (2). |
+| Annex 4.4.1(5) | "pursuant to points (4) and (5)" | `Specs.Tel.Annex.tel6_point_4_4_1_5_cites_itself` | full | Defect TEL-6 (minor): the point refers to itself. |
+| Annex 4.9(d) | "the messages referred to in point 2.6.1(1)" | `Specs.Tel.Annex.tel7_messages_are_in_point_2_6_1_2` | full | Defect TEL-7 (minor): the messages are listed in 2.6.1(2). |
+| Annex 2.6.5(2), 2.6.6(2)(a) | Message names as printed | `Specs.Tel.Annex.tel8_message_names_misprinted`, `misprinted` | full | Defect TEL-8 (minor). |
+| Annex 2.5.1(5), 4.7.1.1(2)-(3) | Train composition data and station managers | `Specs.Tel.Annex.composition_and_station_managers` | full | An observation, not a defect: no exchange sends a train composition message to a station manager. |
+| Annex, other points | Section 1 (but 1.2.1(2) and 1.4), the appendices, the testing procedures | | not yet | |
 
 ## Notes on the layout
 
@@ -97,7 +127,30 @@ substance is given by the words read, not translated; the Annex is translated on
   and a closing quotation mark without an opening one after "passenger and freight services"
   in the opening words of 3(9).
 
+## Notes on the Annex, sections 2 to 4
+
+- The words of each provision were cut from the text of its point by a script, not typed: the
+  subpoint's first sentence, or the words after a start phrase given by hand for a later sentence
+  or a long one, cut at 450 characters at a word. Each quote was matched against the text
+  `tools/verify_sources.py` reads before it was written to the Lean file. The kind and the
+  bearers of each provision are a reading by hand.
+- The checks that scan the words read (about 90 000 bytes: modal verbs, bearers, message names,
+  receivers, licences, time limits, citations, open points) are `#guard` tests, as for the
+  articles. The checks on the structure (coverage, exchanges, replies, citations, Appendix B,
+  bearers against the articles) are theorems.
+- Read while translating, and not recorded as defects: "Stations managers" (4.2.2.1(1)), "Each
+  railways undertaking" (3.2.3(4)), "one the one hand ... one the other hand" (3.2.1.3(4)), "for
+  to the coordination" (2.4.1), "as referred in point 2.6.2 (b)" (2.1.6(4)(b)), "pursuant to
+  Articles 4 and in accordance with point 3.2.1" (2.6.1(5)), "shall send a new ‘train composition
+  message’ or communicates" (2.5.1(10)), "the recipient ... use" (2.5.1(17)), "the European
+  vehicle number of the traction units that is part of that train" (2.5.1(16)), "tariff data
+  shared specified" (4.1(3)(b)), "listed to in Article 23" and "indexes [P.7]" (4.3.1(2)),
+  "Conditions of carriages" (4.4.1(8)).
+- Point 2.5.2(8) acknowledges a 'TrainReadyMessage' received "pursuant to paragraph (4)", the case
+  of a delay, while the message is sent under point (7); the reading that (8) covers only delays
+  is possible, so it is not recorded as a defect.
+
 ## Next steps
 
-1. The Annex, point by point, starting with the data exchanges of sections 2 to 4.
+1. Section 1 of the Annex and the appendices.
 2. The parts of paragraphs listed above, where a reader needs them as provisions of their own.
