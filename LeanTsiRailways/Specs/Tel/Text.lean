@@ -9,7 +9,7 @@ import LeanTsiRailways.Core.Document
 
   27 articles, 138 Annex points, 26 appendices and parts,
   23 indexes of referenced documents, 164 table-of-contents entries,
-  718 references inside the act (182 references into other acts are left out).
+  740 references inside the act (182 references into other acts are left out).
   The theorems at the end state what the layout checks find.  The script computed them and Lean
   recomputes them, so the two must agree for the module to build.
 -/
@@ -407,12 +407,34 @@ def toc : List TocEntry := [
   ⟨"G", "IMPLEMENTATION MILESTONES", 85⟩]
 
 def refs : List CrossRef := [
+  ⟨.appendix "A.1", .point [4, 4, 3, 1]⟩,
+  ⟨.appendix "A.1", .point [4, 4, 3, 1]⟩,
+  ⟨.appendix "A.1", .point [4, 4, 3, 2]⟩,
+  ⟨.appendix "A.1", .point [4, 4, 1]⟩,
+  ⟨.appendix "A.1", .point [4, 7, 1]⟩,
+  ⟨.appendix "A.1", .point [4, 7, 2]⟩,
+  ⟨.appendix "A.1", .point [4, 7, 1, 1]⟩,
+  ⟨.appendix "A.1", .point [4, 7, 2]⟩,
+  ⟨.appendix "A.2", .point [2, 1]⟩,
+  ⟨.appendix "A.2", .point [2, 3]⟩,
+  ⟨.appendix "A.2", .point [2, 4, 4]⟩,
+  ⟨.appendix "A.2", .point [2, 5, 1]⟩,
+  ⟨.appendix "A.2", .point [2, 5, 2]⟩,
+  ⟨.appendix "A.2", .point [2, 5, 3]⟩,
+  ⟨.appendix "A.2", .point [2, 6, 3]⟩,
+  ⟨.appendix "A.2", .point [2, 6, 4]⟩,
+  ⟨.appendix "A.2", .point [3, 2, 3]⟩,
+  ⟨.appendix "A.2", .point [2, 6, 8]⟩,
+  ⟨.appendix "A.2", .point [3, 2, 1, 3]⟩,
+  ⟨.appendix "A.3", .point [2, 3]⟩,
+  ⟨.appendix "A.3", .point [2, 5, 1]⟩,
+  ⟨.appendix "A.4", .point [2, 5, 2]⟩,
+  ⟨.appendix "A.5", .point [2, 5, 1]⟩,
+  ⟨.appendix "A.6", .point [2, 5, 1]⟩,
   ⟨.appendix "C.1", .point [1, 4]⟩,
   ⟨.appendix "C.1", .point [3, 3, 3]⟩,
-  ⟨.appendix "C.1", .point [2, 3, 1]⟩,
   ⟨.appendix "C.1", .point [3, 3, 3]⟩,
   ⟨.appendix "C.1", .point [3, 3, 3]⟩,
-  ⟨.appendix "C.1", .point [2, 3, 2]⟩,
   ⟨.appendix "C.1", .point [2, 3]⟩,
   ⟨.appendix "C.1", .point [2, 5]⟩,
   ⟨.appendix "C.1", .point [2, 6]⟩,
@@ -1138,6 +1160,7 @@ theorem paragraph_gaps : text.paragraphGaps = [] := by
 
 /-- References inside the act whose target is not in the act. -/
 theorem dangling_refs : text.dangling = [
+    ⟨.appendix "A.2", .point [2, 6, 8]⟩,
     ⟨.article 23, .paragraph 11 5⟩] := by
   decide +kernel
 

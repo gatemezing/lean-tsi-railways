@@ -406,8 +406,8 @@ obligation for an XSD that stays as it is, while additions cannot.</p>
 
 
 def build_annex(tel: dict) -> str:
-    """The provisions and message exchanges of sections 2 to 4 of the Annex, as
-    `Specs.Tel.Annex` records them."""
+    """The provisions of the Annex, the message exchanges of sections 2 to 4, the interfaces
+    of Appendix A and the milestones of Appendix G, as `Specs.Tel.Annex` records them."""
     annex = tel.get("annex") or {}
     provisions = annex.get("provisions") or []
     if not provisions:
@@ -424,21 +424,40 @@ def build_annex(tel: dict) -> str:
     status = ("pass" if all(tests.get(k) for k in ("kindsQuoted", "bearersNamed", "messagesNamed", "citationsQuoted"))
               else "FAIL")
     misprinted = ", ".join(tests.get("misprinted", [])) or "none"
+    irows = "".join(
+        f'<tr><td>{e(i["part"])}</td><td>{e(i["tsi"])}</td><td>{e(i["requirement"])}</td>'
+        f'<td>{"<br>".join(e(t) for t in i["tel"])}</td><td>{"<br>".join(e(o) for o in i["other"])}</td></tr>'
+        for i in annex.get("interfaces", []))
+    mrows = "".join(
+        f'<tr><td>{e(m["point"])}</td><td>{e(m["services"]) or "&mdash;"}</td>'
+        f'<td>{fmt_date(m["date"]) if m.get("date") else "none"}</td><td><q>{e(m["quote"])}</q></td></tr>'
+        for m in annex.get("milestones", []))
+    interfaces = (f"""
+<h3>Interfaces with other TSIs (Appendix A)</h3>
+<p>The points of the other TSIs are recorded as printed and not checked: their texts are not read here.</p>
+<div class="scroll"><table><thead><tr><th>Part</th><th>TSI</th><th>Requirement</th><th>Telematics TSI</th><th>Other TSI</th></tr></thead>
+<tbody>{irows}</tbody></table></div>""" if irows else "")
+    milestones = (f"""
+<h3>Implementation milestones (Appendix G)</h3>
+<div class="scroll"><table><thead><tr><th>Basic parameter</th><th>Services</th><th>Milestone</th><th>Row as printed</th></tr></thead>
+<tbody>{mrows}</tbody></table></div>""" if mrows else "")
     return f"""
-<h3>The Annex, sections 2 to 4, provision by provision</h3>
-<p>{len(provisions)} provisions cover every point of sections 2 (capacity management, train preparation, traffic
-management), 3 (freight wagons) and 4 (rail ticketing and passenger travel information) that has words of its own,
-in <a href="{lean_href("LeanTsiRailways/Specs/Tel/Annex.lean")}"><code>Specs.Tel.Annex</code></a>. Theorems check
-that every point is translated, that every message exchanged is specified and cites the index of Appendix C the
-layout finds there, that replies go back to the sender, that the open points of the text are those of Appendix B,
-and that the Annex binds the parties of the articles that refer to it. That each modal verb, bearer, message and
-receiver is in the words read is tested by evaluation, not proved: {status}. Places that misprint a message name:
+<h3>The Annex, provision by provision</h3>
+<p>{len(provisions)} provisions cover every point of the Annex that has words of its own: sections 1 (common
+requirements), 2 (capacity management, train preparation, traffic management), 3 (freight wagons), 4 (rail ticketing
+and passenger travel information) and 5 (specific cases, of which there are none), and the numbered subpoints of the
+appendices, in <a href="{lean_href("LeanTsiRailways/Specs/Tel/Annex.lean")}"><code>Specs.Tel.Annex</code></a>. The
+tables of the appendices are data checked against the layout of the act. Theorems check that every point and every
+appendix is translated, that every message exchanged is specified and cites the index of Appendix C the layout finds
+there, that replies go back to the sender, that the open points of the text are those of Appendix B, and that the
+Annex binds the parties of the articles that refer to it. That each modal verb, bearer, message and receiver is in
+the words read is tested by evaluation, not proved: {status}. Places that misprint a message name:
 {e(misprinted)}.</p>
 <div class="scroll"><table><thead><tr><th>Provision</th><th>Kind</th><th>Binds</th><th>Evidence</th></tr></thead>
 <tbody>{rows}</tbody></table></div>
 <h3>Who sends which message to whom</h3>
 <div class="scroll"><table><thead><tr><th>Provision</th><th>Senders</th><th>Messages</th><th>Receivers</th></tr></thead>
-<tbody>{xrows}</tbody></table></div>
+<tbody>{xrows}</tbody></table></div>{interfaces}{milestones}
 """
 
 

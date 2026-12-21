@@ -67,6 +67,52 @@ theorem row_right_subpoint : bMismatches [⟨[3, 2, 1, 1], "(2)", qB "x", ([3, 2
 theorem row_wrong_subpoint : bMismatches [⟨[3, 2, 1, 1], "(4)", qB "x", ([3, 2, 1, 1], "(2)"), "x"⟩] =
     [([3, 2, 1, 1], "(4)", some "(2)")] := by decide +kernel
 
+-- A row that prints no subpoint gives the point as a whole and is not reported...
+theorem row_whole_point : bMismatches [⟨[1, 1], "", qB "x", ([1, 1], "(3)"), "x"⟩] = [] := by
+  decide +kernel
+-- ...but one that prints a wrong subpoint of it is.
+theorem row_wrong_subpoint_of_1_1 : bMismatches [⟨[1, 1], "(4)", qB "x", ([1, 1], "(3)"), "x"⟩] =
+    [([1, 1], "(4)", some "(3)")] := by decide +kernel
+
+/-! ### Appendix A -/
+
+/-- A made-up row of Appendix A.2 giving one place of the Telematics TSI. -/
+def synA (t : Target) (heading : String := "x") : ARow := ⟨"A.2", "x", [(t, "", heading)], []⟩
+
+-- A point the act has is not missing; one it does not have is.
+theorem a_point_present : aMissing [synA (.point [2, 7])] = [] := by decide +kernel
+theorem a_point_missing : aMissing [synA (.point [2, 6, 9])] = [("A.2", [2, 6, 9])] := by
+  decide +kernel
+-- An appendix given in the column of the Telematics TSI is not a point.
+theorem a_appendix_not_a_point : aPoints [synA (.appendix "E")] = [] := by decide +kernel
+-- A row for point 2.7 would leave only 2.6.5 and 2.6.6 citing Appendix A without a row.
+theorem a_row_for_2_7 : aUnlisted (aRows ++ [synA (.point [2, 7])]) = [[2, 6, 5], [2, 6, 6]] := by
+  decide +kernel
+-- The heading of the point, or of the point above it, agrees; another heading does not.
+#guard aHeadingMismatches [synA (.point [2, 7]) "Historic record of train related data"] == []
+#guard aHeadingMismatches [synA (.point [4, 4, 1]) "Conditions of carriage"] == []
+#guard aHeadingMismatches [synA (.point [2, 7]) "Historical record"] ==
+  [("A.2", [2, 7], "Historical record")]
+
+/-! ### Appendices C, F and G -/
+
+-- An index cited at the point (1.2.1 cites [103]) and one that is not cited there.
+theorem index_cited_at_point : citedAt "103" (.point [1, 2, 1]) = true := by decide +kernel
+theorem index_not_cited_at_point : citedAt "102" (.point [1, 2, 1]) = false := by decide +kernel
+-- An element named by the heading of its point, and one named otherwise.
+#guard fNames [⟨[4, 3], "Tariff data", [.compatibility], false⟩] == []
+#guard fNames [⟨[4, 3], "Fares", [.compatibility], false⟩] == [([4, 3], "Fares")]
+-- The element of a milestone is read without its point and its date.
+#guard (⟨[3, 3, 2], "", some ⟨2028, 12, 10⟩, qG "3.3.2 – Rolling stock reference data 10.12.2028"⟩ :
+  Milestone).element == "Rolling stock reference data "
+#guard (⟨[3, 3, 4], "", none, qG "3.3.4 – Wagon operational data -/-"⟩ : Milestone).element ==
+  "Wagon operational data "
+-- The day before the entry into force is before it; the day itself is not.
+theorem day_before_entry_into_force : (⟨2026, 3, 1⟩ : Date).before entryIntoForce = true := by
+  decide +kernel
+theorem entry_into_force_not_before_itself : entryIntoForce.before entryIntoForce = false := by
+  decide +kernel
+
 /-! ### Minimum connection times -/
 
 -- The first level established applies.

@@ -5,7 +5,10 @@ Reads the sources exported by ``lake exe tsi-export`` (``build/site-data.json``)
 that names a file in ``sources/`` and quotes words from it:
 
 * the file's SHA-256 must be the one recorded in ``sources/SHA256SUMS``;
-* the quoted words must occur in the file's text, with whitespace collapsed on both sides;
+* the quoted words must occur in the file's text, with whitespace collapsed on both sides, or
+  else with hyphens (and the spaces after them) also removed on both sides: in its default mode
+  ``pdftotext`` drops a hyphen that ends a line ("self-" / "assess" becomes "selfassess"), and a
+  quote gives the word as printed;
 * for each word counted (``occurrences``), the file's text must contain it exactly as many times
   as recorded.
 
@@ -29,6 +32,11 @@ from pathlib import Path
 
 def collapse(s: str) -> str:
     return " ".join(s.replace("\u00a0", " ").replace("\u00ad", "").split())
+
+
+def unhyphen(s: str) -> str:
+    """The collapsed text without hyphens, nor the spaces that follow them."""
+    return re.sub(r"-\s*", "", s)
 
 
 def read_sums(path: Path) -> dict[str, str]:
@@ -67,6 +75,7 @@ def verify(data: dict, sources_dir: Path, cache: Path, require: bool) -> tuple[l
     problems: list[str] = []
     notes: list[str] = []
     texts: dict[str, str] = {}
+    unhyphened: dict[str, str] = {}
     checked_files: set[str] = set()
     for src in data.get("sources", []):
         name, quote = src.get("file", ""), src.get("quote", "")
@@ -88,7 +97,11 @@ def verify(data: dict, sources_dir: Path, cache: Path, require: bool) -> tuple[l
                 problems.append(f"{name}: SHA-256 differs from SHA256SUMS")
         if name not in texts:
             texts[name] = text_of(path, cache)
-        if collapse(quote) not in texts[name]:
+        if collapse(quote) in texts[name]:
+            continue
+        if name not in unhyphened:
+            unhyphened[name] = unhyphen(texts[name])
+        if unhyphen(collapse(quote)) not in unhyphened[name]:
             problems.append(f"{where}: quote not found: {quote[:100]!r}")
     for occ in data.get("occurrences", []):
         name, word, count = occ.get("file", ""), occ.get("word", ""), occ.get("count")

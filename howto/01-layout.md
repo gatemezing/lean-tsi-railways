@@ -32,8 +32,8 @@ python3 tools/oj_extract.py draft.pdf --namespace Draft.Text --title "Draft TSI"
 It prints a summary line, for example:
 
 ```
-27 articles, 138 points, 26 appendices, 23 indexes, 164 toc entries, 718 internal and 182 external
-references, 0 rejected; 1 dangling, 0 orphans, 0 gaps, 0 duplicates, paragraph gaps [], toc missing 0,
+27 articles, 138 points, 26 appendices, 23 indexes, 164 toc entries, 740 internal and 182 external
+references, 0 rejected; 2 dangling, 0 orphans, 0 gaps, 0 duplicates, paragraph gaps [], toc missing 0,
 extra 0, heading 0, page 0
 ```
 

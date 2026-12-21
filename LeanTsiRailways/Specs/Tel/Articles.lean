@@ -196,6 +196,7 @@ inductive Actor where
   | issuer
   | ticketControlOrganisation
   | accessibilityEntity
+  | dataRecipient
   deriving DecidableEq, Repr
 
 namespace Actor
@@ -211,7 +212,7 @@ def inArticles : List Actor :=
 /-- The parties that only the Annex binds or permits to act. -/
 def onlyInAnnex : List Actor :=
   [.applicant, .allocationBody, .vehicleKeeper, .iluKeeper, .wagonKeeper, .distributor,
-   .retailer, .issuer, .ticketControlOrganisation, .accessibilityEntity]
+   .retailer, .issuer, .ticketControlOrganisation, .accessibilityEntity, .dataRecipient]
 
 def all : List Actor := inArticles ++ onlyInAnnex
 
@@ -249,6 +250,7 @@ def term : Actor → String
   | .ticketControlOrganisation => "ticket control organisation"
   | .accessibilityEntity =>
       "entity in charge of collecting, maintaining and exchanging accessibility data"
+  | .dataRecipient => "data recipient"
 
 /-- What the words of a provision that binds the party contain, case and spaces ignored: the
     term, or the part of it that singular and plural share ("rail freight service facilit"
@@ -266,11 +268,12 @@ def words : Actor → String
   | .accessibilityEntity => "entity in charge of collecting"
   | a => a.term
 
-/-- Other forms the Annex uses for the party: "holder of that data" (point 2.1.7(1)), "ILU
-    keepers", and two misprints, "Stations managers" (point 4.2.2.1(1)) and "railways
+/-- Other forms the Annex uses for the party: "holder of that data" (point 2.1.7(1)), "the
+    originator of such a forecast" (Appendix E(2), which E(5) calls "a data holder, that is to say
+    the originator of the data"), "ILU keepers", and two misprints, "Stations managers" (point 4.2.2.1(1)) and "railways
     undertaking" (point 3.2.3(4)), so that the misprints do not hide the bearer. -/
 def alt : Actor → List String
-  | .dataHolder => ["holder of"]
+  | .dataHolder => ["holder of", "originator"]
   | .iluKeeper => ["ILU keeper", "keeper of ILUs", "keepers of ILUs"]
   | .stationManager => ["Stations manager"]
   | .railwayUndertaking => ["railways undertaking"]
@@ -289,6 +292,7 @@ def defined : Actor → Option Nat
   | .issuer => some 40
   | .retailer => some 42
   | .ticketControlOrganisation => some 46
+  | .dataRecipient => some 13
   | _ => none
 
 /-- The traffic the term itself limits the party to. -/
@@ -379,6 +383,7 @@ def place : String :=
     | .paragraph n k => s!"Article {n}({k})"
     | .article n => s!"Article {n}"
     | .point n => s!"point {n.render}"
+    | .appendix a => s!"Appendix {a}"
     | _ => "?"
   if (bytes p.part).isEmpty then base
   else if (bytes p.part).head? == some 40 then base ++ p.part else base ++ ", " ++ p.part
@@ -411,13 +416,14 @@ def filed : Bool :=
 def trafficConsistent : Bool :=
   p.bearers.all fun a => p.processes.all fun x => a.traffic.admits x.traffic
 
-/-- The provision is a paragraph, or an article without numbered paragraphs, or a point of the
-    Annex, of the act. -/
+/-- The provision is a paragraph, or an article without numbered paragraphs, or a point or an
+    appendix (or part of one) of the Annex, of the act. -/
 def located : Bool :=
   match p.target with
   | .paragraph n k => Text.text.resolves (.paragraph n k)
   | .article n => Text.articles.any fun a => a.no == n && a.paragraphs.isEmpty
   | .point n => Text.text.resolves (.point n)
+  | .appendix a => Text.text.resolves (.appendix a)
   | _ => false
 
 /-- `u` names this provision: its paragraph, or its article. -/

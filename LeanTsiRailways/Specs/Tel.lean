@@ -12,13 +12,13 @@ import LeanTsiRailways.Specs.Tel.Text
   What is translated so far:
   * the act's identity, title and repeals, checked against the register (`Register.tel`);
   * its layout, generated from the text by `tools/oj_extract.py`: articles and their paragraphs,
-    the points and appendices of the Annex, the table of contents, and 718 cross-references
+    the points and appendices of the Annex, the table of contents, and 740 cross-references
     (`LeanTsiRailways.Specs.Tel.Text`);
   * its dates: publication, entry into force (Article 27(1)), the dates from which provisions
     apply (Article 27(2) to (4)), and the dated obligations of the articles and the Annex.
 
-  The normative content of the Annex (requirements, data exchanges) is not translated yet; see
-  `coverage/tel.md`.
+  The provisions themselves are translated on top of this module: the articles in
+  `Specs.Tel.Articles`, the Annex in `Specs.Tel.Annex`; see `coverage/tel.md`.
 
   Two defects follow from these facts (see `defects/defects.json`): Article 23(b) refers to an
   Article 11(5) that does not exist, and point 1.2.1(2) of the Annex reserves organisation codes
@@ -147,7 +147,9 @@ theorem application_after_entry_into_force :
     application.all (fun d => entryIntoForce.onOrBefore d.date) = true := by decide +kernel
 
 /-- The dated obligations that fall before the entry into force: only the reservation of
-    organisation codes in point 1.2.1(2) of the Annex (defect TEL-2). -/
+    organisation codes in point 1.2.1(2) of the Annex (defect TEL-2).  The milestones of
+    Appendix G are not among these deadlines; one of them falls before the entry into force too
+    (defect TEL-15, `Specs.Tel.Annex.tel15_milestone_before_entry_into_force`). -/
 theorem deadlines_before_entry_into_force :
     (deadlines.filter fun d => d.date.before entryIntoForce).map (·.provisions) =
       [[.point [1, 2, 1]]] := by decide +kernel
@@ -157,12 +159,13 @@ theorem deadlines_before_entry_into_force :
 def qArticle23b : Source := fileTel.quote "Article 23, point (b)"
   "positively assessed national rules referred to in Article 11(5) of this Regulation"
 
-/-- **TEL-1.** Article 23(b) refers to "Article 11(5)", and Article 11 has four paragraphs: the
-    reference is the only one in the act whose target is missing. -/
+/-- **TEL-1.** Article 23(b) refers to "Article 11(5)", and Article 11 has four paragraphs.  Of
+    the references the layout reads, only one other has no target: the row of Appendix A.2 that
+    names a point 2.6.8 (defect TEL-11, `Specs.Tel.Annex.tel11_appendix_a_names_missing_point`). -/
 theorem tel1_article23_refers_to_missing_paragraph :
     occursIn "Article 11(5)" qArticle23b.quote ∧
     (Text.articles.find? (·.no == 11)).map (·.paragraphs) = some [1, 2, 3, 4] ∧
-    Text.text.dangling = [⟨.article 23, .paragraph 11 5⟩] :=
+    Text.text.dangling = [⟨.appendix "A.2", .point [2, 6, 8]⟩, ⟨.article 23, .paragraph 11 5⟩] :=
   ⟨by decide +kernel, by decide +kernel, Text.dangling_refs⟩
 
 /-- **TEL-2.** Point 1.2.1(2) of the Annex reserves a range of organisation codes "until

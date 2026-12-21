@@ -1,16 +1,21 @@
+import LeanTsiRailways.Specs.Tel.Annex.Section1
 import LeanTsiRailways.Specs.Tel.Annex.Section2
 import LeanTsiRailways.Specs.Tel.Annex.Section3
 import LeanTsiRailways.Specs.Tel.Annex.Section4
+import LeanTsiRailways.Specs.Tel.Annex.Appendices
 
 /-!
-  # TEL TSI, Annex sections 2 to 4
+  # TEL TSI, the Annex
 
-  `LeanTsiRailways.Specs.Tel.Annex`: the checks that hold the translation of sections 2 to 4
-  of the Annex (`Annex.Section2`, `Annex.Section3`, `Annex.Section4`) to the words read, to the
-  layout of the act (`Specs.Tel.Text`), to the articles (`Specs.Tel.Articles`) and to itself.
+  `LeanTsiRailways.Specs.Tel.Annex`: the checks that hold the translation of the Annex
+  (`Annex.Section1` to `Annex.Section4`, and `Annex.Appendices` for section 5 and the
+  appendices) to the words read, to the layout of the act (`Specs.Tel.Text`), to the articles
+  (`Specs.Tel.Articles`) and to itself.
 
-  * Coverage: every point of sections 2 to 4 that has words of its own is translated
-    (`every_point_translated`), and every provision is a point of the act.
+  * Coverage: every point of the Annex that has words of its own is translated
+    (`every_point_translated`), and every provision is a point or an appendix of the act; every
+    appendix is translated as provisions, as a table, or is a heading over its parts
+    (`every_appendix_translated`).
   * Provisions: an obligation's words contain "shall" and name each bearer, a permission's
     "may"; a party limited to freight or passenger traffic is bound only in the section of
     that traffic.
@@ -19,8 +24,8 @@ import LeanTsiRailways.Specs.Tel.Annex.Section4
     its senders, whose words name the messages and the receivers; every place that names a
     message with "the point that specifies it" cites a point that does.
   * Appendix B: every open point the text states is a row of Appendix B and every row of
-    Appendix B for sections 2 to 4 is an open point of the text; the subpoints Appendix B
-    prints are compared with those of the text (`tel4_appendix_b_subpoints`).
+    Appendix B is an open point of the text, requirements and testing procedures; the subpoints
+    Appendix B prints are compared with those of the text (`tel4_appendix_b_subpoints`).
   * Licences, indexes of Appendix C, time limits: printed in the words, compared across points.
   * The articles: the parties the Annex binds where an article refers to it are those the
     article binds, but for one (`annex_bearers_within_articles`).
@@ -29,8 +34,9 @@ import LeanTsiRailways.Specs.Tel.Annex.Section4
   code, not proofs: the kernel decodes strings too slowly (see `Specs.Tel.Articles`).
 
   Findings: TEL-4 (Appendix B), TEL-5 (point 2.3.4(5)), TEL-6 (point 4.4.1(5)), TEL-7 (point
-  4.9(d)), TEL-8 (two message names), TEL-9 (point 4.2.2.2(a), in `Annex.Section4`), recorded in
-  `defects/defects.json`.
+  4.9(d)), TEL-8 (two message names), TEL-12 (Appendix A.2, point 2.4.4); TEL-9 (point
+  4.2.2.2(a)) is in `Annex.Section4`, TEL-10 (point 1.5) in `Annex.Section1`, TEL-11 and TEL-13
+  to TEL-15 in `Annex.Appendices`.  All are recorded in `defects/defects.json`.
 -/
 
 namespace LeanTsiRailways.Specs.Tel.Annex
@@ -38,8 +44,9 @@ namespace LeanTsiRailways.Specs.Tel.Annex
 open LeanTsiRailways.Core LeanTsiRailways.Register
 open LeanTsiRailways.Specs.Tel.Articles (Actor Kind Provision)
 
-/-- The provisions of sections 2 to 4. -/
-def provisions : List Provision := section2 ++ section3 ++ section4
+/-- The provisions of the Annex: its five sections, then the appendices. -/
+def provisions : List Provision :=
+  section1 ++ section2 ++ section3 ++ section4 ++ section5 ++ appendixProvisions
 
 def specs : List Spec := specs2 ++ specs3 ++ specs4
 
@@ -53,18 +60,17 @@ def wordsAt (pt : PointNo) (part : String) : String :=
 
 /-! ## Coverage -/
 
-/-- The points of sections 2 to 4 that are headings only: they have no words of their own,
-    only sub-points. -/
+/-- The points of the Annex that are headings only: they have no words of their own, only
+    sub-points. -/
 def headingOnly : List PointNo :=
-  [[2, 1], [2, 3], [2, 4], [2, 5], [2, 6], [3, 1], [3, 2, 1], [3, 3], [3, 3, 4], [4], [4, 2],
-   [4, 3], [4, 4], [4, 4, 3], [4, 5], [4, 7], [4, 7, 1]]
+  [[1], [2, 1], [2, 3], [2, 4], [2, 5], [2, 6], [3, 1], [3, 2, 1], [3, 3], [3, 3, 4], [4],
+   [4, 2], [4, 3], [4, 4], [4, 4, 3], [4, 5], [4, 7], [4, 7, 1], [5]]
 
-/-- The points of sections 2 to 4 in the layout of the act. -/
-def annexPoints : List PointNo :=
-  Text.text.pointNos.filter fun n => n.head? == some 2 || n.head? == some 3 || n.head? == some 4
+/-- The points of the Annex in the layout of the act. -/
+def annexPoints : List PointNo := Text.text.pointNos
 
-/-- Every point of sections 2 to 4 is translated, except the points that are headings only,
-    each of which has sub-points; and every provision is a point of the act. -/
+/-- Every point of the Annex is translated, except the points that are headings only, each of
+    which has sub-points; and every provision is a point or an appendix of the act. -/
 theorem every_point_translated :
     annexPoints.filter (fun n => !provisions.any (·.target == .point n)) = headingOnly ∧
     headingOnly.all (fun h => annexPoints.any (·.parent == some h)) = true ∧
@@ -89,12 +95,29 @@ def bearersNamed : Bool := provisions.all (·.named)
 #guard kindsQuoted
 #guard bearersNamed
 
-/-- Every party of the act binds or is permitted by some provision of the articles or of
-    sections 2 to 4. -/
+/-- Every party of the act binds or is permitted by some provision of the articles or of the
+    Annex. -/
 theorem every_actor_acts :
     Actor.all.all (fun a => Articles.provisions.any (·.bearers.contains a) ||
       provisions.any (·.bearers.contains a)) = true ∧
     Actor.onlyInAnnex.all (fun a => provisions.any (·.bearers.contains a)) = true := by
+  decide +kernel
+
+/-- The appendices (and parts of them) translated as tables: Appendix A (`aParts`, `aRows`), B
+    (`appendixB`, `appendixBTesting`), C (`cTable`), F (`fRows`) and G (`milestones`). -/
+def appendixTables : List String :=
+  aParts.map (·.part) ++ ["B"] ++ cTable.map (·.1) ++ ["F", "G"]
+
+/-- Every appendix (or part of one) is translated as provisions or as a table, but five, which
+    are headings over their parts; Appendices F and G are both (the note under the table of F,
+    and the two subpoints of G). -/
+theorem every_appendix_translated :
+    Text.text.appendixLabels.filter (fun a =>
+      !provisions.any (·.target == .appendix a) && !appendixTables.contains a) =
+      ["A", "C", "C.4", "D", "D.3"] ∧
+    ["A", "C", "C.4", "D", "D.3"].all (fun h =>
+      Text.text.appendixLabels.any fun a => opensWith (h ++ ".") a) = true ∧
+    appendixTables.all Text.text.appendixLabels.contains = true := by
   decide +kernel
 
 /-! ## Messages -/
@@ -205,10 +228,13 @@ theorem composition_and_station_managers :
 
 /-! ## Open points and Appendix B -/
 
-/-- The open points the text of sections 2 to 4 states: the provision (point and part) and the
-    numbered subpoint it stands in ("" for none). -/
+/-- The open points the requirements of the Annex state: the provision (point and part) and
+    the numbered subpoint it stands in ("" for none). -/
 def openPoints : List (PointNo × String × String) :=
-  [ ([2, 1, 7], "(3)", "(3)"),
+  [ ([1, 1], "(3)", "(3)"),
+    ([1, 7, 1], "", ""),
+    ([1, 7, 2], "", ""),
+    ([2, 1, 7], "(3)", "(3)"),
     ([2, 2], "", ""),
     ([2, 3, 1], "(4)", "(4)"),
     ([2, 3, 1], "(5), third subparagraph", "(5)"),
@@ -228,16 +254,20 @@ def openPoints : List (PointNo × String × String) :=
     ([4, 5, 1], "(9)", "(9)"),
     ([4, 6, 4, 2], "(2), second sentence", "(2)") ]
 
+/-- The testing procedures Appendix D states as open points: the appendix and the subpoint. -/
+def openTesting : List (String × String) := [("D.3.B", "(1)"), ("D.3.C", "(1)")]
+
 /-- Every open point is a rule of the text whose words say "open point", and no other
-    provision of sections 2 to 4 says it. -/
+    provision of the Annex says it. -/
 theorem open_points_are_rules :
-    openPoints.all (fun o => (at? provisions o.1 o.2.1).map (·.kind) == some .rule) = true := by
+    openPoints.all (fun o => (at? provisions o.1 o.2.1).map (·.kind) == some .rule) = true ∧
+    openTesting.all (fun o => (atA? provisions o.1 o.2).map (·.kind) == some .rule) = true := by
   decide +kernel
 
 #guard (provisions.filter fun p => occursIn "open point" p.words).map (fun p => (p.target, p.part))
-  == openPoints.map fun o => (.point o.1, o.2.1)
+  == openPoints.map (fun o => (.point o.1, o.2.1)) ++ openTesting.map fun o => (.appendix o.1, o.2)
 
-/-- A row of Appendix B for sections 2 to 4: the point and subpoint it prints, its words, the
+/-- A row of Appendix B for the requirements: the point and subpoint it prints, its words, the
     open point of the text it lists, and a `key` that names the same subject in the row and in
     the words of that open point or the heading of its point. -/
 structure BRow where
@@ -251,7 +281,16 @@ structure BRow where
 def qB (words : String) : Source := q "Annex, Appendix B" words
 
 def appendixB : List BRow :=
-  [ ⟨[2, 1, 7], "(3)", qB "2.1.7(3) Identification of shunting movements", ([2, 1, 7], "(3)"),
+  [ ⟨[1, 1], "",
+      qB "1.1 Additional levels of integrity and dependability for data to be used for the safety of operations",
+      ([1, 1], "(3)"), "additional levels of integrity and dependability"⟩,
+    ⟨[1, 7, 1], "",
+      qB "1.7.1 Web user interfaces for capacity management, train preparation, and traffic management",
+      ([1, 7, 1], ""), "web user interfaces for capacity management"⟩,
+    ⟨[1, 7, 2], "",
+      qB "1.7.2 Web user interfaces for the management of freight wagons and their load",
+      ([1, 7, 2], ""), "web user interfaces for the management of freight wagons"⟩,
+    ⟨[2, 1, 7], "(3)", qB "2.1.7(3) Identification of shunting movements", ([2, 1, 7], "(3)"),
       "shunting movements"⟩,
     ⟨[2, 2], "", qB "2.2 Strategic management of infrastructure capacity", ([2, 2], ""),
       "strategic management of infrastructure capacity"⟩,
@@ -295,10 +334,6 @@ def appendixB : List BRow :=
     ⟨[4, 6, 4, 2], "(2)", qB "4.6.4.2(2) Reimbursement or compensation requests",
       ([4, 6, 4, 2], "(2), second sentence"), "compensation request"⟩ ]
 
-/-- The heading of a point in the layout. -/
-def headingOf (pt : PointNo) : String :=
-  ((Text.points.find? (·.no == pt)).map (·.heading)).getD ""
-
 /- Each row's key names its subject in the row and in the open point it is paired with (its
     words or the heading of its point). -/
 #guard appendixB.all fun r =>
@@ -306,20 +341,34 @@ def headingOf (pt : PointNo) : String :=
     (listOccursIn (foldCase r.key) (foldCase (wordsAt r.text.1 r.text.2)) ||
       listOccursIn (foldCase r.key) (foldCase (headingOf r.text.1)))
 
+/-- The rows of Appendix B for the testing procedures: the appendix and subpoint it prints, and
+    its words. -/
+def appendixBTesting : List (String × String × Source) :=
+  [ ("D.3.B", "(1)", qB "Appendix D.3.B(1) Testing procedures for tariff data"),
+    ("D.3.C", "(1)", qB "Appendix D.3.C(1) Testing procedures for availability check and reservation") ]
+
+/- Each testing row names the subject of its appendix part, whose heading it repeats in other
+   words: "Tariffs", "Availability check and reservation". -/
+#guard appendixBTesting.all fun t =>
+  listOccursIn (foldCase "testing procedures") (foldCase (((atA? provisions t.1 t.2.1).map (·.words)).getD ""))
+
 /-- The subpoint an open point of the text stands in. -/
 def subOf (o : PointNo × String) : Option String :=
   (openPoints.find? fun x => x.1 == o.1 && x.2.1 == o.2).map (·.2.2)
 
 /-- Appendix B and the text list the same open points, in the same order, each row at the point
-    of its open point. -/
+    (or the part of an appendix) of its open point. -/
 theorem appendix_b_lists_the_open_points :
     appendixB.map (·.text) = openPoints.map (fun o => (o.1, o.2.1)) ∧
-    appendixB.all (fun r => r.point == r.text.1) = true := by
+    appendixB.all (fun r => r.point == r.text.1) = true ∧
+    appendixBTesting.map (fun t => (t.1, t.2.1)) = openTesting := by
   decide +kernel
 
-/-- The rows whose printed subpoint is not the one their open point stands in. -/
+/-- The rows whose printed subpoint is not the one their open point stands in.  A row that
+    prints no subpoint gives the point as a whole (point 1.1 for its subpoint (3)). -/
 def bMismatches (rows : List BRow) : List (PointNo × String × Option String) :=
-  (rows.filter fun r => subOf r.text != some r.sub).map fun r => (r.point, r.sub, subOf r.text)
+  (rows.filter fun r => r.sub != "" && subOf r.text != some r.sub).map
+    fun r => (r.point, r.sub, subOf r.text)
 
 /-- Finding (TEL-4): for four open points Appendix B prints a subpoint that does not state it.
     Points 3.2.1.1 and 3.2.1.3 have no subpoint (4) or (5): the open points are in subpoints (2)
@@ -339,6 +388,31 @@ theorem tel4_appendix_b_subpoints :
     (at? provisions [4, 5, 1] "(7)").map (fun p => (p.kind, p.bearers)) =
       some (.obligation, [.distributor, .retailer]) := by
   decide +kernel
+
+/-- Finding (TEL-12): Appendix A.2 links the row "Temporary restrictions or modification" to
+    "2.4.4 Publication of capacity restrictions".  That is the subject Appendix B gives to point
+    2.4.3, "Publication of planned capacity restrictions" (an open point); point 2.4.4 is
+    "Temporary changes to the nominal infrastructure characteristics resulting from a planned
+    capacity restriction".  Point 2.4.4 refers to Appendix A and point 2.4.3 does not, so the
+    number may be the intended one and the heading the slip, or the reverse. -/
+theorem tel12_appendix_a_2_4_4 :
+    aRows.any (fun r => r.part == "A.2" && r.tel.any (·.1 == .point [2, 4, 4])) = true ∧
+    aRows.all (fun r => r.tel.all (·.1 != .point [2, 4, 3])) = true ∧
+    Text.refs.contains ⟨.point [2, 4, 4], .appendix "A"⟩ = true ∧
+    Text.refs.contains ⟨.point [2, 4, 3], .appendix "A"⟩ = false ∧
+    (appendixB.find? (·.point == [2, 4, 3])).map (·.text) = some ([2, 4, 3], "") := by
+  decide +kernel
+
+#guard ((aRows.flatMap (·.tel)).find? (·.1 == .point [2, 4, 4])).map (·.2.2) ==
+  some "Publication of capacity restrictions"
+#guard (appendixB.find? (·.point == [2, 4, 3])).map (·.source.quote) ==
+  some "2.4.3 Publication of capacity restrictions"
+#guard headingOf [2, 4, 3] == "Publication of planned capacity restrictions"
+/- Point 2.7, the historic record that Appendix A.2 gives as 2.6.8 (TEL-11), records the data
+   "as referred to in Appendix A". -/
+#guard occursIn "pursuant to OPE TSI, as referred to in Appendix A" (wordsAt [2, 7] "")
+#guard headingOf [2, 4, 4] ==
+  "Temporary changes to the nominal infrastructure characteristics resulting from a planned capacity restriction"
 
 /-! ## Indexes of Appendix C -/
 
@@ -362,7 +436,9 @@ theorem index_cites_in_layout :
 
 /-- The provisions that grant access to data under a named licence. -/
 def grants : List Grant :=
-  [ ⟨[2, 3, 10], "", .ccByNd⟩,
+  [ ⟨[1, 2], "(2)", .eupl⟩,
+    ⟨[1, 4], "(1), second sentence", .eupl⟩,
+    ⟨[2, 3, 10], "", .ccByNd⟩,
     ⟨[2, 5, 1], "(5)", .ccByNcNd⟩,
     ⟨[2, 6, 1], "(4)", .ccBySa⟩,
     ⟨[3, 2], "(4), second sentence", .ccByNcSa⟩,
@@ -377,7 +453,7 @@ def grants : List Grant :=
     ⟨[4, 7, 1, 1], "(3)", .ccByNd⟩,
     ⟨[4, 8], "(1)", .eupl⟩ ]
 
-/- Each grant's licence is printed in its words, and no other provision of sections 2 to 4
+/- Each grant's licence is printed in its words, and no other provision of the Annex
     names a Creative Commons licence or the EUPL. -/
 #guard grants.all fun g => occursIn g.licence.name (wordsAt g.point g.part)
 #guard (provisions.filter fun p => occursIn "Creative Commons" p.words || occursIn "EUPL" p.words).map
@@ -415,7 +491,10 @@ def implementations : List (Target × PointNo × String) :=
     (.paragraph 6 1, [4, 2, 1], "(3)"), (.paragraph 6 1, [4, 4, 1], "(2)"),
     (.paragraph 6 2, [4, 2, 2], "(3)"), (.paragraph 6 3, [4, 3, 1], "(4)"),
     (.paragraph 6 4, [4, 5, 3], "(1)"), (.paragraph 15 1, [4, 2, 2, 1], "(1)"),
-    (.paragraph 15 3, [4, 7, 1, 1], "(5)") ]
+    (.paragraph 15 3, [4, 7, 1, 1], "(5)"),
+    (.paragraph 7 2, [1, 3], "(a)"), (.paragraph 7 3, [1, 4], "(3)"),
+    (.paragraph 8 4, [1, 2], "(2)"), (.paragraph 10 1, [1, 5], ""),
+    (.paragraph 14 2, [1, 7], "(1)"), (.paragraph 18 2, [1, 6], "") ]
 
 /-- The bearers of the first provision of the article paragraph. -/
 def articleBearers (t : Target) : List Actor :=
@@ -524,7 +603,8 @@ theorem tel8_message_names_misprinted :
 
 def sources : List Source :=
   provisions.flatMap (·.sources) ++ citations.map (·.source) ++ appendixB.map (·.source) ++
-    forecastEvents.map (·.2.2) ++ tableSources ++ [qDelayCauseMisprint, qInterruptionMisprint]
+    appendixBTesting.map (·.2.2) ++ forecastEvents.map (·.2.2) ++ tableSources ++
+    appendixTableSources ++ [qDelayCauseMisprint, qInterruptionMisprint]
 
 theorem sources_filed : sources.all (·.file == fileTel.name) = true := by decide +kernel
 

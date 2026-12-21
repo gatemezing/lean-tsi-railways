@@ -1,16 +1,17 @@
 import LeanTsiRailways.Specs.Tel.Articles
 
 /-!
-  # TEL TSI, Annex sections 2 to 4: what the sections share
+  # TEL TSI, the Annex: what the sections share
 
-  `LeanTsiRailways.Specs.Tel.Annex.Base`: the vocabulary in which sections 2 (capacity
-  management, train preparation and traffic management), 3 (freight wagons and their load) and
-  4 (rail ticketing and passenger travel information) of the Annex to Implementing Regulation
-  (EU) 2026/253 are translated.
+  `LeanTsiRailways.Specs.Tel.Annex.Base`: the vocabulary in which the Annex to Implementing
+  Regulation (EU) 2026/253 is translated, its sections (`Annex.Section1` to `Annex.Section4`) and
+  its appendices (`Annex.Appendices`).
 
   A point of the Annex is translated, like a paragraph of the articles, as one or more
   `Articles.Provision`s whose target is the point and whose part is the subpoint ("(2)",
-  "(3)(b)", "(5), second subparagraph").  On top of the provisions, the sections are read as:
+  "(3)(b)", "(5), second subparagraph"); a numbered subpoint of an appendix likewise, with the
+  appendix (or the part of one, "D.1") as target.  On top of the provisions, sections 2 to 4
+  are read as:
   * `Spec`: a subpoint that says a message "shall be in accordance with the specifications
     referenced in Appendix C, index [i]";
   * `Exchange`: a provision under which named parties send a named message to named parties;
@@ -37,7 +38,19 @@ def q (place words : String) : Source := fileTel.quote place words
 def at? (ps : List Provision) (pt : PointNo) (part : String) : Option Provision :=
   ps.find? fun p => p.target == .point pt && p.part == part
 
-/-- The section of the Annex a provision belongs to (2, 3 or 4). -/
+/-- The provision of `ps` in the appendix (or part of one, "D.1") and part. -/
+def atA? (ps : List Provision) (label part : String) : Option Provision :=
+  ps.find? fun p => p.target == .appendix label && p.part == part
+
+/-- The heading of a point in the layout. -/
+def headingOf (pt : PointNo) : String :=
+  ((Text.points.find? (·.no == pt)).map (·.heading)).getD ""
+
+/-- The words read of the provisions of the articles at the target, joined. -/
+def articleWords (t : Target) : String :=
+  " ".intercalate ((Articles.provisions.filter (·.target == t)).map (·.words))
+
+/-- The section of the Annex a provision belongs to (1 to 5; 0 for an appendix). -/
 def section? (p : Provision) : Nat :=
   match p.target with
   | .point (n :: _) => n

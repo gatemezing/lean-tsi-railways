@@ -111,14 +111,14 @@ def provisionJ (p : Specs.Tel.Articles.Provision) : J :=
         ("uses", .arr (p.uses.map fun t => .str (targetLabel t))),
         ("quotes", .arr (p.sources.map fun s => .str s.quote))]
 
-/-- One provision of sections 2 to 4 of the Annex (Article 27 gives no date to any point of
-    the Annex, so no date of application is given). -/
+/-- One provision of the Annex (Article 27 gives no date to any point of the Annex, so no date
+    of application is given). -/
 def annexProvisionJ (p : Specs.Tel.Articles.Provision) : J :=
   .obj [("place", .str p.place), ("kind", .str p.kind.name),
         ("bearers", .arr (p.bearers.map fun a => .str a.term)),
         ("quotes", .arr (p.sources.map fun s => .str s.quote))]
 
-/-- One exchange of messages of sections 2 to 4. -/
+/-- One exchange of messages of sections 2 to 4 of the Annex. -/
 def exchangeJ (x : Specs.Tel.Annex.Exchange) : J :=
   let place := ((Specs.Tel.Annex.at? Specs.Tel.Annex.provisions x.point x.part).map
     (·.place)).getD s!"point {x.point.render}"
@@ -126,10 +126,25 @@ def exchangeJ (x : Specs.Tel.Annex.Exchange) : J :=
         ("messages", .arr (x.messages.map fun m => .str m.name)),
         ("receivers", .arr (x.receivers.map fun a => .str a.term))]
 
-/-- Sections 2 to 4 of the Annex of the TEL TSI. -/
+/-- One row of a table of Appendix A: the other TSI, the requirement, the places of the
+    Telematics TSI with the headings printed beside them, and the points of the other TSI. -/
+def interfaceJ (r : Specs.Tel.Annex.ARow) : J :=
+  let tsi := ((Specs.Tel.Annex.aParts.find? (·.part == r.part)).map (·.tsi.tsi.abbrev)).getD ""
+  .obj [("part", .str r.part), ("tsi", .str tsi), ("requirement", .str r.requirement),
+        ("tel", .arr (r.tel.map fun t => .str s!"{targetLabel t.1}{t.2.1} {t.2.2}")),
+        ("other", .arr (r.other.map fun o => .str s!"{o.1} {o.2}"))]
+
+/-- One implementation milestone of Appendix G. -/
+def milestoneJ (m : Specs.Tel.Annex.Milestone) : J :=
+  .obj [("point", .str s!"Annex, point {m.point.render}"), ("services", .str m.services),
+        ("date", optStr (m.date.map Date.iso)), ("quote", .str m.source.quote)]
+
+/-- The Annex of the TEL TSI. -/
 def annexJ : J :=
   .obj [("provisions", .arr (Specs.Tel.Annex.provisions.map annexProvisionJ)),
         ("exchanges", .arr (Specs.Tel.Annex.exchanges.map exchangeJ)),
+        ("interfaces", .arr (Specs.Tel.Annex.aRows.map interfaceJ)),
+        ("milestones", .arr (Specs.Tel.Annex.milestones.map milestoneJ)),
         ("tests", .obj [
           ("kindsQuoted", .bool Specs.Tel.Annex.kindsQuoted),
           ("bearersNamed", .bool Specs.Tel.Annex.bearersNamed),

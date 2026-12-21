@@ -167,6 +167,19 @@ class Helpers(unittest.TestCase):
             "tests": {"kindsQuoted": True, "bearersNamed": True, "messagesNamed": True,
                       "citationsQuoted": True, "misprinted": ["point 2.6.5(2)"]}}}
         html = bs.build_annex(tel)
+        self.assertNotIn("Appendix A)", html)
+        self.assertNotIn("Appendix G)", html)
+        tel["annex"]["interfaces"] = [{"part": "A.2", "tsi": "OPE", "requirement": "Fixture <requirement>",
+                                       "tel": ["Annex, point 2.1 Object identifiers"],
+                                       "other": ["4.2.3.2 Identification of trains"]}]
+        tel["annex"]["milestones"] = [
+            {"point": "Annex, point 2.1", "services": "", "date": "2029-03-04", "quote": "2.1 – Fixture 4.3.2029"},
+            {"point": "Annex, point 3.3.4", "services": "", "date": None, "quote": "3.3.4 – Fixture -/-"}]
+        html = bs.build_annex(tel)
+        self.assertIn("Fixture &lt;requirement&gt;", html)
+        self.assertIn("4.2.3.2 Identification of trains", html)
+        self.assertIn("4 March 2029", html)
+        self.assertRegex(html, r"<td>none</td><td><q>3\.3\.4 – Fixture -/-</q>")
         self.assertIn("1 provisions", html)
         self.assertIn("PathRequestMessage", html)
         self.assertIn("&lt;the applicant&gt;", html)

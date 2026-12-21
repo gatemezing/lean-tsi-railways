@@ -1,8 +1,8 @@
 # Flaws in the TSIs
 
 Each flaw found while translating a TSI is reported in `defects.json` and published on the site's
-"Flaws" page. Ten are reported: TEL-1 to TEL-9 (TEL TSI) and OPE-A1 (the 2023 amendment of
-the OPE TSI). None has been reviewed by a second reader yet, which their analysis says.
+"Flaws" page. Sixteen are reported: TEL-1 to TEL-15 (TEL TSI) and OPE-A1 (the 2023 amendment
+of the OPE TSI). None has been reviewed by a second reader yet, which their analysis says.
 
 The `passage` of each entry is verbatim from the Official Journal text in `sources/`.
 

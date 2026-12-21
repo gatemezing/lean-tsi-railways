@@ -10,7 +10,7 @@
     "lean": "LeanTsiRailways.Specs.Tel.tel1_article23_refers_to_missing_paragraph",
     "earlier_reports": "None found: a web search on 21 December 2026 found no corrigendum to Implementing Regulation (EU) 2026/253; EUR-Lex was not checked directly.",
     "analysis": [
-      "Article 11 has four paragraphs; the layout generated from the Official Journal text finds no other reference in the act whose target is missing (718 references checked).",
+      "Article 11 has four paragraphs. Of the 740 references in the act that the layout generated from the Official Journal text checks, one other has a missing target: point 2.6.8 in Appendix A.2 (TEL-11).",
       "Article 11 does not mention “positively assessed national rules” at all: it is about network-specific data requirements shared with the Agency (paragraph 2), harmonised or listed as specific cases (paragraphs 3 and 4). The list that Article 23(b) asks the Agency to convert is therefore not defined by the act.",
       "Effect: the obligation falls on the Agency's recommendation due by 31 December 2028; there is no implementation whose behaviour could differ, hence “not applicable”.",
       "Not yet reviewed by a second reader, as the method requires before a flaw is confirmed."
@@ -28,7 +28,7 @@
     "earlier_reports": "None found: a web search on 21 December 2026 found no corrigendum to Implementing Regulation (EU) 2026/253; EUR-Lex was not checked directly.",
     "analysis": [
       "The act was adopted on 6 February 2026 and entered into force on 2 March 2026 (Article 27(1): the twentieth day after publication on 10 February 2026, computed in Lean). The period of the obligation ended before either date, so the obligation never applies.",
-      "It is the only dated obligation of the act that falls before its entry into force (theorem deadlines_before_entry_into_force).",
+      "It is the only dated obligation of the articles and the points of the Annex that falls before the entry into force (theorem deadlines_before_entry_into_force). One milestone of Appendix G also falls before it (TEL-15).",
       "Possible readings: a date carried over from an earlier draft or from the repealed TAF/TAP TSIs, or a period meant to start rather than end. The text gives no way to choose.",
       "Not tested: how the allocation of organisation codes treats the reserved range has not been checked.",
       "Not yet reviewed by a second reader."
@@ -63,7 +63,7 @@
     "earlier_reports": "None found: the web search of 21 December 2026 found no corrigendum to Implementing Regulation (EU) 2026/253; EUR-Lex was not checked directly.",
     "analysis": [
       "Appendix B prints 3.2.1.1(4), 3.2.1.3(5), 4.5.1(7) and 4.5.1(8). The open points stand in 3.2.1.1(2), 3.2.1.3(4), 4.5.1(8) and 4.5.1(9): point 3.2.1.1 has subpoints (1) and (2) only, point 3.2.1.3 subpoints (1) to (4). Checked on renderings of pages 49, 50, 65 and 75 of OJ L, 2026/253.",
-      "The 19 open points that sections 2 to 4 state and the 19 rows of Appendix B for those sections match one to one, each row at the point of its open point, paired by the subject both name (theorem appendix_b_lists_the_open_points); only these four rows print another subpoint. A fifth difference is not a flaw on its own: the open point of point 4.3.2 is an unnumbered paragraph after subpoint (2), which Appendix B cites as 4.3.2(2).",
+      "The 22 open points that the requirements of the Annex state and the 22 rows of Appendix B for requirements match one to one, as do the 2 testing procedures, each row at the point of its open point, paired by the subject both name (theorem appendix_b_lists_the_open_points); only these four rows print another subpoint. A fifth difference is not a flaw on its own: the open point of point 4.3.2 is an unnumbered paragraph after subpoint (2), which Appendix B cites as 4.3.2(2).",
       "Read literally, Appendix B lists as an open point subpoint 4.5.1(7), an obligation of distributors and retailers to have issuers report ticket combinations, and two subpoints that do not exist. The subject column makes the intended rows clear, hence a minor flaw; the shift by one or two suggests a numbering carried over from a draft.",
       "Not yet reviewed by a second reader, as the method requires before a flaw is confirmed."
     ]
@@ -149,6 +149,112 @@
       "Point 4.2.2(2), which lists what connection time data contain, has no time for a pair of services either. So point 4.2.2.2(a) applies only to times established outside the table, if any.",
       "Limited effect, hence a minor flaw: because the default time is mandatory within a station, a minimum connection time always applies there (theorem within_station_always_applies).",
       "Not tested: whether station managers publish times for pairs of services.",
+      "Not yet reviewed by a second reader, as the method requires before a flaw is confirmed."
+    ]
+  },
+  {
+    "id": "TEL-10",
+    "tsi": "TEL",
+    "section": "Annex, point 1.5.4",
+    "title": "Timeliness, one of the five data quality criteria of point 1.5, has no nominal value, though point 1.5 and Article 10 measure each criterion against one",
+    "kind": "minor",
+    "effect": "nottested",
+    "passage": "For the purposes of identifying a deficiency in data quality as part of the quality assurance check referred to in Article 10, paragraphs (4) and (5), a telematics stakeholder shall measure the deviation of quality from the nominal value (%) set out for each criteria, and where relevant take corrective action aiming at meeting this value.",
+    "lean": "LeanTsiRailways.Specs.Tel.Annex.tel10_timeliness_has_no_nominal_value",
+    "earlier_reports": "None found: the web search of 21 December 2026 found no corrigendum to Implementing Regulation (EU) 2026/253; EUR-Lex was not checked directly.",
+    "analysis": [
+      "Points 1.5.1, 1.5.2, 1.5.3 and 1.5.5 each give a nominal value of 100 %, for accuracy, completeness, consistency and uniqueness. Point 1.5.4 says how timeliness is measured, 'as the percentage of data shared within a specified threshold time frame' (point (3)), and that it 'shall comply with threshold requirements laid down for each function by the data holder' (point (4)). It gives no nominal value.",
+      "Article 10(1) has reference data comply with 'the data quality criteria and nominal values set out in point 1.5', and Article 10(2) allows 'a margin of tolerance of 5% for each of the data quality criteria'. For timeliness, point 1.5 sets out no value to measure the deviation from or to apply the margin to.",
+      "Likely intended reading: the data holder's threshold stands in for the nominal value of timeliness. It is a minor flaw because the text does not say so, and the threshold is a time frame, not a percentage.",
+      "Not tested: how data holders measure timeliness in practice.",
+      "Not yet reviewed by a second reader, as the method requires before a flaw is confirmed."
+    ]
+  },
+  {
+    "id": "TEL-11",
+    "tsi": "TEL",
+    "section": "Annex, Appendix A.2",
+    "title": "Appendix A.2 links the OPE TSI's data recording to a point 2.6.8 that the Annex does not have",
+    "kind": "minor",
+    "effect": "na",
+    "passage": "2.6.8 | Historical record of train traffic data | 4.2.3.5 | Data recording",
+    "lean": "LeanTsiRailways.Specs.Tel.Annex.tel11_appendix_a_names_missing_point",
+    "earlier_reports": "None found: the web search of 21 December 2026 found no corrigendum to Implementing Regulation (EU) 2026/253; EUR-Lex was not checked directly.",
+    "analysis": [
+      "The passage gives the cells of one row of the table 'Train reporting' (point and heading in the Telematics TSI, then in the OPE TSI), separated by |.",
+      "Point 2.6 of the Annex has sub-points 2.6.1 to 2.6.7 and no point 2.6.8. Of the 740 references in the act that the layout checks, this one and Article 23(b)'s (TEL-1) are the only ones with a missing target.",
+      "The historic record of train data is point 2.7, 'Historic record of train related data'. It records the data 'pursuant to OPE TSI, as referred to in Appendix A', and Article 5(1)(d) cites it for the 'historic record of train data'. No row of Appendix A gives point 2.7, so 2.6.8 most likely means point 2.7, perhaps under an earlier numbering.",
+      "Effect: Appendix A only links requirements of two TSIs and binds no one, hence 'not applicable'.",
+      "Not yet reviewed by a second reader, as the method requires before a flaw is confirmed."
+    ]
+  },
+  {
+    "id": "TEL-12",
+    "tsi": "TEL",
+    "section": "Annex, Appendix A.2",
+    "title": "Appendix A.2 gives point 2.4.4 under the heading Appendix B gives point 2.4.3",
+    "kind": "minor",
+    "effect": "na",
+    "passage": "Temporary restrictions or modification | 2.4.4 | Publication of capacity restrictions | 4.2.1.2.2 | Route book",
+    "lean": "LeanTsiRailways.Specs.Tel.Annex.tel12_appendix_a_2_4_4",
+    "earlier_reports": "None found: the web search of 21 December 2026 found no corrigendum to Implementing Regulation (EU) 2026/253; EUR-Lex was not checked directly.",
+    "analysis": [
+      "The passage gives the first cells of one row of the table (requirement, point and heading in the Telematics TSI, then in the OPE TSI), separated by |.",
+      "'Publication of capacity restrictions' is the subject that Appendix B gives to point 2.4.3 (an open point), whose heading is 'Publication of planned capacity restrictions'. Point 2.4.4 is 'Temporary changes to the nominal infrastructure characteristics resulting from a planned capacity restriction'.",
+      "Point 2.4.4 refers to Appendix A and point 2.4.3 does not, so either the number is right and the heading is the slip, or the reverse. The requirement of the row, 'Temporary restrictions or modification', reads closer to point 2.4.4.",
+      "Effect: Appendix A binds no one, hence 'not applicable'.",
+      "Not yet reviewed by a second reader, as the method requires before a flaw is confirmed."
+    ]
+  },
+  {
+    "id": "TEL-13",
+    "tsi": "TEL",
+    "section": "Annex, Appendix E(5) and (7)",
+    "title": "Appendix E(5) and (7) refer to point (3) for the quality checks and measurements that point (4) lays down",
+    "kind": "minor",
+    "effect": "na",
+    "passage": "Where a data holder, that is to say the originator of the data, performs recurrent quality assurance checks as referred to in point (3), it shall assess the accuracy of the data as a stochastic probability of the statistical values of the forecast information at a specified reporting point for a group composed of previous rail transport services.",
+    "lean": "LeanTsiRailways.Specs.Tel.Annex.tel13_appendix_e_refers_to_point_3",
+    "earlier_reports": "None found: the web search of 21 December 2026 found no corrigendum to Implementing Regulation (EU) 2026/253; EUR-Lex was not checked directly.",
+    "analysis": [
+      "Point (3) permits forecasters to use other methods than linear time-shifting, for example machine learning. It says nothing about quality assurance. Point (4) lays down 'recurrent quality assurance checks on the accuracy of forecast information' and how the absolute error, the relative error and the accuracy are calculated.",
+      "Point (7) makes available the 'Indicators resulting from the measurements referred to in point (3)'. Point (3) has no measurements either: the measurement of accuracy is the ex-post measurement of point (2)(a), and point (4) says how it is calculated.",
+      "Likely intended reading: point (4) in both places. Effect: the obligations themselves are clear, hence 'not applicable'.",
+      "Not yet reviewed by a second reader, as the method requires before a flaw is confirmed."
+    ]
+  },
+  {
+    "id": "TEL-14",
+    "tsi": "TEL",
+    "section": "Annex, Appendix G(2)",
+    "title": "Appendix G(2) cites the deadlines of Article 16(4), which sets none",
+    "kind": "minor",
+    "effect": "na",
+    "passage": "To fulfil the deadlines laid down in Article 16, paragraphs (2), (3) and (4), each telematics stakeholder shall deploy the telematics subsystem in accordance with the milestones set out in the following table:",
+    "lean": "LeanTsiRailways.Specs.Tel.Annex.tel14_appendix_g_cites_article_16_4",
+    "earlier_reports": "None found: the web search of 21 December 2026 found no corrigendum to Implementing Regulation (EU) 2026/253; EUR-Lex was not checked directly.",
+    "analysis": [
+      "Article 16(4) lays down no deadline. It permits operators of service facilities not referred to in the other paragraphs to 'choose to apply this Regulation on a voluntary basis'.",
+      "Article 16(5) itself speaks of 'the deadlines set out in paragraphs 2 and 3'. Paragraph 2 gives a date (9 December 2029, the working timetables for 2030), and paragraph 3 an 'additional transitional period of 12 months' for operators of rail freight service facilities.",
+      "A possible intended reading: paragraphs 2 and 3, with paragraph 4 cited so that operators that apply the Regulation voluntarily follow the milestones too. The text does not say so. Effect: none on what the milestones require, hence 'not applicable'.",
+      "Not yet reviewed by a second reader, as the method requires before a flaw is confirmed."
+    ]
+  },
+  {
+    "id": "TEL-15",
+    "tsi": "TEL",
+    "section": "Annex, Appendix G",
+    "title": "The milestone for passenger timetable data (point 4.2.1) is 14 December 2025, before the act was adopted",
+    "kind": "normative",
+    "effect": "nottested",
+    "passage": "4.2.1 – Passenger timetable data 14.12.2025",
+    "lean": "LeanTsiRailways.Specs.Tel.Annex.tel15_milestone_before_entry_into_force",
+    "earlier_reports": "None found: the web search of 21 December 2026 found no corrigendum to Implementing Regulation (EU) 2026/253; EUR-Lex was not checked directly.",
+    "analysis": [
+      "Under Article 16(2), 'For its existing telematics applications, each telematics stakeholder shall follow the milestones set out in Appendix G of the Annex'. Appendix G gives point 4.2.1, passenger timetable data, the milestone 14.12.2025.",
+      "The act was adopted on 6 February 2026 and entered into force on 2 March 2026, so the milestone had passed on both dates. It is the only one of the 22 milestones before the entry into force. Of the others, one (point 3.3.4) has no date, and the rest run from 13 December 2026 to 9 December 2029.",
+      "Read literally, the milestone gives existing applications no time to comply: they are late from the day the act enters into force. Possible readings: a date carried over from an earlier draft, or a date meant to continue the rules of the repealed TAP TSI. The text gives no way to choose.",
+      "Not tested: whether existing applications already provide the data of point 4.2.1.",
       "Not yet reviewed by a second reader, as the method requires before a flaw is confirmed."
     ]
   },

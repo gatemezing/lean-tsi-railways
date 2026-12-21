@@ -11,7 +11,8 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 import verify_sources as vs  # noqa: E402
 
-TEXT = "SYNTHETIC. Regulations (EU) No 1/2099 and\n(EU) No 2/2099   are repealed.\n"
+TEXT = ("SYNTHETIC. Regulations (EU) No 1/2099 and\n(EU) No 2/2099   are repealed.\n"
+        "Each party shall selfassess its data, +/the deviation.\n")
 
 
 def source(quote: str, file: str = "act.txt") -> dict:
@@ -51,6 +52,12 @@ class Verify(unittest.TestCase):
     def test_quote_found_across_line_breaks(self):
         problems, notes = self.run_on([source("Regulations (EU) No 1/2099 and (EU) No 2/2099 are repealed.")])
         self.assertEqual((problems, notes), ([], []))
+
+    def test_hyphen_dropped_at_a_line_break(self):
+        # pdftotext drops the hyphen of "self-" / "assess" and of "+/-" / "the" at a line end.
+        self.assertEqual(self.run_on([source("shall self-assess its data, +/- the deviation.")]), ([], []))
+        problems, _ = self.run_on([source("shall self assess its data")])
+        self.assertEqual(len(problems), 1)
 
     def test_quote_not_in_text_fails(self):
         problems, _ = self.run_on([source("Regulations (EU) No 1/2099 and (EU) No 3/2099 are repealed.")])

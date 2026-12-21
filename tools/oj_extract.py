@@ -227,6 +227,7 @@ def extract(text: str, source: str) -> Extraction:
     toc_pending = ""
     std_col: int | None = None
     other_col: int | None = None
+    tel_col: int | None = None
     i = 0
     while i < len(lines):
         page, line, raw = lines[i]
@@ -288,7 +289,7 @@ def extract(text: str, source: str) -> Extraction:
 
         m = APPENDIX.match(line)
         if m and state in ("annex", "appendix"):
-            state, current_appendix, std_col, other_col = "appendix", m.group(1), None, None
+            state, current_appendix, std_col, other_col, tel_col = "appendix", m.group(1), None, None, None
             heading = clean_heading(nxt) if nxt and not APPENDIX_PART.match(nxt) else ""
             ex.appendices.append(Appendix(current_appendix, heading, page))
             sections.append((("appendix", current_appendix), []))
@@ -301,7 +302,7 @@ def extract(text: str, source: str) -> Extraction:
                     and m.group(1) not in [a.label for a in ex.appendices]:
                 ex.appendices.append(Appendix(m.group(1), clean_heading(m.group(2)), page))
                 sections.append((("appendix", m.group(1)), []))
-                other_col = None
+                other_col = tel_col = None
                 i += 1
                 continue
             im = INDEX_ENTRY.match(line)
@@ -318,8 +319,12 @@ def extract(text: str, source: str) -> Extraction:
                 tm = raw.find("Reference in the Telematics TSI")
                 left = tm + len("Reference in the Telematics TSI") if 0 <= tm < om.start() else om.start() - 4
                 other_col = (left + om.start()) // 2
-            elif other_col is not None and len(raw) > other_col:
-                line = collapse(raw[:other_col])  # the cell names a point of the other TSI
+                tel_col = tm if 0 <= tm < om.start() else None
+            elif other_col is not None:
+                if len(raw) > other_col:
+                    line = collapse(raw[:other_col])  # the cell names a point of the other TSI
+                if tel_col is not None:
+                    interface_point_ref(ex, sections[-1][0], raw[:other_col], tel_col)
             sections[-1][1].append(line)
             i += 1
             continue
@@ -370,11 +375,25 @@ TSI_POINT_CELL = re.compile(r"(?<![\w.])(\d+(?:\.\d+)+)((?:\(\w+\))*)(?![\w.])")
 
 def table_point_refs(ex: Extraction, loc: tuple, raw: str, std_col: int) -> None:
     """In the table of referenced documents, the cell left of "Mandatory standard point" holds
-    the Annex point ("Telematics TSI point") the document is referenced for."""
+    the Annex point ("Telematics TSI point") the document is referenced for.  The cells of the
+    column "Mandatory standard point" itself, points of the document referenced ("2.3.1" in
+    Appendix C, index [2], of the TEL TSI), start a few characters left of its centred header:
+    they are not points of the act."""
     for m in TSI_POINT_CELL.finditer(raw):
-        if std_col - 30 <= m.start() < std_col - 1:
+        if std_col - 30 <= m.start() < std_col - 12:
             ex.refs.append(Ref(loc, ("point", [int(x) for x in m.group(1).split(".")]),
                                "table: " + collapse(raw)))
+
+
+def interface_point_ref(ex: Extraction, loc: tuple, cut: str, tel_col: int) -> None:
+    """In a table of interfaces with another TSI (Appendix A of the TEL TSI), the cell under the
+    centred header "Reference in the Telematics TSI" starts with the point of the act the row
+    refers to ("2.5.1 Train composition"): the first point number near the header's start."""
+    for m in TSI_POINT_CELL.finditer(cut):
+        if tel_col - 15 <= m.start() < tel_col + 5:
+            ex.refs.append(Ref(loc, ("point", [int(x) for x in m.group(1).split(".")]),
+                               "table: " + collapse(cut)))
+            return
 
 
 def external(after: str) -> bool:

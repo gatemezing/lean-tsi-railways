@@ -115,13 +115,30 @@ class References(unittest.TestCase):
                          [("appendix", "A"), ("appendix", "A"), ("index", "33"), ("index", "4")])
 
     def test_column_citing_another_tsi_is_external(self):
-        # Appendix A.2 of the TEL TSI: the right-hand column cites points of the OPE TSI.
+        # Appendix A.2 of the TEL TSI: the right-hand column cites points of the OPE TSI, the
+        # column under "Reference in the Telematics TSI" points of the act.
         ex = ox.extract(
             "ANNEX\n1. INTRODUCTION\nAppendix A\nInterfaces\nA.2 Capacity\n"
             "    Requirement     Reference in the Telematics TSI          Reference in the OPE TSI\n"
             "    Preparation     2.5.1     Train composition                Appendix J      Composition\n"
-            "                    Appendix E Accuracy\n", "inline")
-        self.assertEqual([r.target for r in ex.refs], [("appendix", "E")])
+            "    Reporting       2.6.8     Historical record                4.2.3.5         Data recording\n"
+            "                    Appendix E Accuracy\n"
+            "OJ L, 10.2.2026\n", "inline")
+        self.assertEqual([(r.src, r.target) for r in ex.refs], [
+            (("appendix", "A.2"), ("point", [2, 5, 1])), (("appendix", "A.2"), ("point", [2, 6, 8])),
+            (("appendix", "A.2"), ("appendix", "E"))])
+        self.assertIn((("appendix", "A.2"), ("point", [2, 6, 8])),
+                      [(r.src, r.target) for r in ox.dangling(ex)])
+
+    def test_mandatory_standard_point_is_not_a_point_of_the_act(self):
+        # Appendix C.1 of the TEL TSI, index [2]: "2.3.1" is a point of ERA/TD/CCT.
+        ex = ox.extract(
+            "ANNEX\n3. FREIGHT\nAppendix C\nDocuments\nC.1 Common\n"
+            "    Index     Characteristics to be assessed      Telematics TSI point      Mandatory standard point\n"
+            "    [2]       Identifiers of ILUs                 3.3.3(3)(a)        2.3.1\n"
+            "              Availability and reservation        4.5.2, 4.5.3            2, 3\n", "inline")
+        self.assertEqual([r.target for r in ex.refs],
+                         [("point", [3, 3, 3]), ("point", [4, 5, 2]), ("point", [4, 5, 3])])
 
     def test_ranges_and_lists(self):
         ex = ox.extract("Article 1\nScope\nSee points 4.2.1 to 4.2.5, 4.3.1 and 4.3.2, and Articles 2 and 3(1).\n"
