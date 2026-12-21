@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""Check every quoted source against the file it names.
+
+Reads the sources exported by ``lake exe tsi-export`` (``build/site-data.json``).  For each source
+that names a file in ``sources/`` and quotes words from it:
+
+* the file's SHA-256 must be the one recorded in ``sources/SHA256SUMS``;
+* the quoted words must occur in the file's text, with whitespace collapsed on both sides.
+
+The text of a PDF is read with ``pdftotext`` (poppler) in its default mode, and cached under
+``build/text/``.  The files are not committed (see ``sources/README.md``): a source whose file is
+absent is reported as not verified here, and does not fail the check, unless ``--require`` is
+given.  A file that is present but differs from its recorded checksum, or a quote that is not in
+the text, fails the check.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+
+def collapse(s: str) -> str:
+    return " ".join(s.replace("\u00a0", " ").replace("\u00ad", "").split())
+
+
+def read_sums(path: Path) -> dict[str, str]:
+    sums = {}
+    if path.exists():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            m = re.match(r"^([0-9a-f]{64})\s+\*?(.+)$", line.strip())
+            if m:
+                sums[m.group(2)] = m.group(1)
+    return sums
+
+
+def sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def text_of(path: Path, cache: Path) -> str:
+    if path.suffix.lower() != ".pdf":
+        return collapse(path.read_text(encoding="utf-8"))
+    cache.mkdir(parents=True, exist_ok=True)
+    cached = cache / (path.stem + ".txt")
+    if not cached.exists() or cached.stat().st_mtime < path.stat().st_mtime:
+        out = subprocess.run(["pdftotext", "-enc", "UTF-8", str(path), "-"],
+                             check=True, capture_output=True)
+        cached.write_bytes(out.stdout)
+    return collapse(cached.read_text(encoding="utf-8"))
+
+
+def verify(data: dict, sources_dir: Path, cache: Path, require: bool) -> tuple[list[str], list[str]]:
+    """Return (problems, notes)."""
+    sums = read_sums(sources_dir / "SHA256SUMS")
+    problems: list[str] = []
+    notes: list[str] = []
+    texts: dict[str, str] = {}
+    checked_files: set[str] = set()
+    for src in data.get("sources", []):
+        name, quote = src.get("file", ""), src.get("quote", "")
+        if not name:
+            continue
+        where = f"{name} ({src.get('note', '')})"
+        if not quote:
+            problems.append(f"{where}: names a file but quotes nothing")
+            continue
+        path = sources_dir / name
+        if not path.exists():
+            (problems if require else notes).append(f"{where}: file absent, not verified here")
+            continue
+        if name not in checked_files:
+            checked_files.add(name)
+            if name not in sums:
+                problems.append(f"{name}: no checksum in SHA256SUMS")
+            elif sha256(path) != sums[name]:
+                problems.append(f"{name}: SHA-256 differs from SHA256SUMS")
+        if name not in texts:
+            texts[name] = text_of(path, cache)
+        if collapse(quote) not in texts[name]:
+            problems.append(f"{where}: quote not found: {quote[:100]!r}")
+    return problems, notes
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--data", type=Path, default=Path("build/site-data.json"))
+    ap.add_argument("--sources", type=Path, default=Path("sources"))
+    ap.add_argument("--cache", type=Path, default=Path("build/text"))
+    ap.add_argument("--require", action="store_true", help="fail if a file is absent")
+    args = ap.parse_args(argv)
+
+    data = json.loads(args.data.read_text(encoding="utf-8"))
+    problems, notes = verify(data, args.sources, args.cache, args.require)
+    quoted = [s for s in data.get("sources", []) if s.get("file")]
+    absent = len({n.split(" (")[0] for n in notes})
+    for p in problems:
+        print("FAIL", p, file=sys.stderr)
+    print(f"{len(quoted)} quotes from {len({s['file'] for s in quoted})} files: "
+          f"{len(problems)} problems, {absent} files absent (not verified here)", file=sys.stderr)
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

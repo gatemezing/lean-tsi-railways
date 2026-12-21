@@ -24,28 +24,59 @@ class Layout(unittest.TestCase):
     def setUp(self):
         self.ex = extract()
 
-    def test_articles(self):
-        self.assertEqual([(a.no, a.heading) for a in self.ex.articles],
-                         [(1, "Subject matter"), (2, "Scope"), (3, "Entry into force")])
+    def test_articles_and_paragraphs(self):
+        self.assertEqual([(a.no, a.heading, a.paragraphs) for a in self.ex.articles],
+                         [(1, "Subject matter", []), (2, "Scope", [1, 2]), (3, "Entry into force", [])])
 
-    def test_points(self):
-        self.assertEqual([(p.no, p.heading) for p in self.ex.points], [
-            ([1], "INTRODUCTION"), ([1, 1], "Technical scope"), ([1, 2], "Geographical scope"),
-            ([2], "FUNCTIONS"), ([2, 1], "General"), ([2, 3], "Data exchange"),
-            ([2, 3], "Data quality"), ([3, 1, 1], "Orphan point")])
+    def test_points_with_pages(self):
+        self.assertEqual([(p.no, p.heading, p.page) for p in self.ex.points], [
+            ([1], "INTRODUCTION", 2), ([1, 1], "Technical scope", 2), ([1, 2], "Geographical scope", 2),
+            ([2], "FUNCTIONS", 2), ([2, 1], "General", 2), ([2, 3], "Data exchange", 3),
+            ([2, 3], "Data quality", 3), ([3, 1, 1], "Orphan point", 3)])
 
     def test_out_of_order_heading_is_rejected_not_dropped(self):
         self.assertEqual(self.ex.rejected, ["1.4. Out of order"])
 
+    def test_number_without_final_dot_is_rejected(self):
+        ex = ox.extract("ANNEX\n4. REQUIREMENTS\n4.1. Data\n4.2 Path details\n", "inline")
+        self.assertEqual([p.no for p in ex.points], [[4], [4, 1]])
+        self.assertEqual(ex.rejected, ["4.2 Path details (number without a final dot)"])
+
     def test_numbered_sentence_is_not_a_heading(self):
         self.assertNotIn([1], [p.no for p in self.ex.points[1:]])
 
-    def test_appendices(self):
-        self.assertEqual(self.ex.appendices, ["A"])
+    def test_appendices_parts_and_indexes(self):
+        self.assertEqual([(a.label, a.heading, a.page) for a in self.ex.appendices],
+                         [("A", "List of requirements", 3), ("A.1", "Mandatory requirements", 3)])
+        self.assertEqual(self.ex.indexes, ["1", "2"])
+
+    def test_table_of_contents(self):
+        self.assertEqual([(e.label, e.heading, e.page) for e in self.ex.toc], [
+            ("1", "Introduction", 2), ("1.1", "Technical scope", 2), ("1.2", "Geographical scope", 2),
+            ("2", "Functions", 2), ("2.1", "General requirements", 2), ("2.2", "Interfaces", 3),
+            ("2.3", "Data exchange", 2), ("A", "LIST OF REQUIREMENTS", 3)])
+
+    def test_toc_entry_without_leaders_and_wrapped(self):
+        # As in the TEL TSI: an entry whose page number is set apart without dot leaders, and
+        # an entry with only two leaders.
+        ex = ox.extract("ANNEX\nTABLE OF CONTENTS\n"
+                        "A.2   Requirements related to capacity management, train preparation        72\n"
+                        "APPENDIX E ACCURACY OF FORECAST INFORMATION . .        82\n"
+                        "1. INTRODUCTION\n", "inline")
+        self.assertEqual([(e.label, e.heading, e.page) for e in ex.toc], [
+            ("A.2", "Requirements related to capacity management, train preparation", 72),
+            ("E", "ACCURACY OF FORECAST INFORMATION", 82)])
+
+    def test_letter_spaced_heading_takes_the_spacing_of_the_table(self):
+        ex = ox.extract("ANNEX\nTABLE OF CONTENTS\n"
+                        "3.2.1.    Wagon departure from origin . . . . . . 50\n"
+                        "3.2.1. Wagon depar ture from or igin\n", "inline")
+        self.assertEqual([p.heading for p in ex.points], ["Wagon departure from origin"])
+        self.assertEqual(len(ex.respaced), 1)
 
     def test_page_furniture_removed(self):
-        lines = ox.clean_lines(FIXTURE.read_text(encoding="utf-8"))
-        for noise in ("EN", "L series", "OJ L, 1.1.2099", "1/3"):
+        lines = [line for _, line, _ in ox.clean_lines(FIXTURE.read_text(encoding="utf-8"))]
+        for noise in ("EN", "L series", "OJ L, 1.1.2099", "1/3", "2/3"):
             self.assertNotIn(noise, lines)
         self.assertFalse(any(x.startswith("ELI: ") for x in lines))
 
@@ -57,10 +88,14 @@ class References(unittest.TestCase):
     def test_internal(self):
         self.assertEqual([(r.src, r.target) for r in self.ex.refs], [
             (("article", 2), ("point", [1, 1])), (("article", 2), ("point", [2, 1])),
-            (("article", 3), ("article", 2)), (("article", 3), ("article", 4)),
+            (("article", 2), ("appendix", "A")), (("article", 2), ("index", "2")),
+            (("article", 2), ("paragraph", 2, 1)), (("article", 2), ("paragraph", 2, 3)),
+            (("article", 3), ("paragraph", 2, 1)), (("article", 3), ("article", 4)),
+            (("article", 3), ("paragraph", 2, 5)),
             (("point", [1, 1]), ("point", [2, 2])),
             (("point", [2, 1]), ("appendix", "A")), (("point", [2, 1]), ("appendix", "B")),
-            (("point", [2, 3]), ("point", [2, 1]))])
+            (("point", [2, 3]), ("point", [2, 1])),
+            (("appendix", "A.1"), ("index", "1")), (("appendix", "A.1"), ("index", "3"))])
 
     def test_wrapped_reference_is_a_reference_not_a_heading(self):
         # "... defined in point" / "2.2." in the fixture
@@ -71,12 +106,33 @@ class References(unittest.TestCase):
         self.assertEqual([(r.src, r.target) for r in self.ex.external_refs], [
             (("preamble",), ("article", 3)), (("point", [2, 3]), ("point", [4, 2, 1]))])
 
+    def test_index_of_another_act(self):
+        # Recital (40) of the TEL TSI: indexes of an appendix of the CCS TSI.
+        ex = ox.extract("Whereas: index [33] of Appendix A to that Annex, and index [4] referred to in "
+                        "the Appendix A to that Annex.\nHAS ADOPTED THIS REGULATION:\n", "inline")
+        self.assertEqual(ex.refs, [])
+        self.assertEqual([r.target for r in ex.external_refs],
+                         [("appendix", "A"), ("appendix", "A"), ("index", "33"), ("index", "4")])
+
+    def test_column_citing_another_tsi_is_external(self):
+        # Appendix A.2 of the TEL TSI: the right-hand column cites points of the OPE TSI.
+        ex = ox.extract(
+            "ANNEX\n1. INTRODUCTION\nAppendix A\nInterfaces\nA.2 Capacity\n"
+            "    Requirement     Reference in the Telematics TSI          Reference in the OPE TSI\n"
+            "    Preparation     2.5.1     Train composition                Appendix J      Composition\n"
+            "                    Appendix E Accuracy\n", "inline")
+        self.assertEqual([r.target for r in ex.refs], [("appendix", "E")])
+
     def test_ranges_and_lists(self):
         ex = ox.extract("Article 1\nScope\nSee points 4.2.1 to 4.2.5, 4.3.1 and 4.3.2, and Articles 2 and 3(1).\n"
                         "Article 2\nX\nArticle 3\nY\n", "inline")
         self.assertEqual([r.target for r in ex.refs],
-                         [("point", [4, 2, 1]), ("point", [4, 2, 5]), ("point", [4, 3, 1]),
-                          ("point", [4, 3, 2]), ("article", 2), ("article", 3)])
+                         [("article", 2), ("paragraph", 3, 1), ("point", [4, 2, 1]), ("point", [4, 2, 5]),
+                          ("point", [4, 3, 1]), ("point", [4, 3, 2])])
+
+    def test_paragraph_range_of_an_article(self):
+        ex = ox.extract("Article 1\nApplication\nArticle 9(3) to (6) shall apply.\nArticle 9\nX\n", "inline")
+        self.assertEqual([r.target for r in ex.refs], [("paragraph", 9, 3), ("paragraph", 9, 6)])
 
     def test_sentence_initial_point(self):
         ex = ox.extract("Article 1\nScope\nPoint 4.2.1 applies.\n", "inline")
@@ -89,14 +145,27 @@ class Checks(unittest.TestCase):
 
     def test_dangling(self):
         self.assertEqual([(r.src, r.target) for r in ox.dangling(self.ex)], [
-            (("article", 3), ("article", 4)), (("point", [1, 1]), ("point", [2, 2])),
-            (("point", [2, 1]), ("appendix", "B"))])
+            (("article", 2), ("paragraph", 2, 3)), (("article", 3), ("article", 4)),
+            (("article", 3), ("paragraph", 2, 5)), (("point", [1, 1]), ("point", [2, 2])),
+            (("point", [2, 1]), ("appendix", "B")), (("appendix", "A.1"), ("index", "3"))])
 
     def test_numbering(self):
         self.assertEqual(ox.orphans(self.ex), [[3, 1, 1]])
         self.assertEqual(ox.sibling_gaps(self.ex), [[2, 3], [2, 3]])
         self.assertEqual(ox.duplicates(self.ex), [[2, 3]])
         self.assertTrue(ox.articles_consecutive(self.ex))
+        self.assertEqual(ox.paragraph_gaps(self.ex), [])
+
+    def test_table_of_contents_against_body(self):
+        self.assertEqual(ox.toc_missing(self.ex), ["3.1.1", "A.1"])
+        self.assertEqual(ox.toc_extra(self.ex), ["2.2"])
+        # "General" is a prefix of "General requirements"; "Data quality" is not "Data exchange".
+        self.assertEqual(ox.toc_heading_mismatches(self.ex), ["2.3"])
+        self.assertEqual(ox.toc_page_mismatches(self.ex), ["2.3"])
+
+    def test_headings_agree_ignores_case_and_spaces(self):
+        self.assertTrue(ox.headings_agree("WAGON DEPARTURE", "Wagon depar ture from origin"))
+        self.assertFalse(ox.headings_agree("Train arrivals", "Train departures"))
 
 
 class LeanOutput(unittest.TestCase):

@@ -118,7 +118,8 @@ def telJ : J :=
 
 /-- Every source quoted anywhere, for `tools/verify_sources.py`. -/
 def allSources : List Source :=
-  register.flatMap (·.sources) ++ related.flatMap (·.sources) ++ Specs.Tel.sources
+  register.flatMap (·.sources) ++ related.flatMap (·.sources) ++ Specs.Tel.sources ++
+    defectSources
 
 def entryJ (e : TsiAct) : J :=
   .obj [("tsi", .str e.tsi.abbrev), ("subject", .str e.tsi.subject), ("act", actJ e.act),
@@ -140,7 +141,7 @@ def checks : List (String × String × Bool) :=
       "Every recorded title agrees with the act's number, date and repeals", titlesConsistent),
     ("LeanTsiRailways.Register.one_act_per_tsi", "One act in force per TSI", oneActPerTsi),
     ("LeanTsiRailways.Register.all_quoted",
-      "Every act's number, date of adoption, title and repeals are in words read in the Official Journal",
+      "Every act's number, date of adoption, recorded title and repeals are in words read in the Official Journal",
       allQuoted),
     ("LeanTsiRailways.Register.quotes_filed",
       "Every source read names a file in sources/ and quotes the words read", quotesFiled) ]

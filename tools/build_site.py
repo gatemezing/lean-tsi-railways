@@ -50,7 +50,8 @@ EFFECTS = {
     "na": "Not applicable",
 }
 EVIDENCE = {
-    "primaryText": "Checked against the Official Journal text",
+    "primaryText": "Read in the Official Journal (the act, or its citation in another act); the quote is checked against the file",
+    "consolidatedText": "Read in a consolidated version (EUR-Lex documentation tool, no legal effect); the quote is checked against the file",
     "officialTitle": "Verbatim title of an official catalogue entry",
     "reported": "Reported elsewhere, not yet checked against the act",
 }
@@ -163,6 +164,9 @@ def build_index(data: dict, defects: list[dict], thms: dict, ctx: dict) -> str:
     translated = sum(1 for r in reg if r["translation"])
     normative = sum(1 for d in defects if d["kind"] == "normative")
     tel = next((r for r in reg if r["tsi"] == "TEL"), None)
+    lay = (data.get("tel") or {}).get("layout")
+    tel_status = (f': the layout of the TEL TSI ({lay["articles"]} articles, {lay["points"]} Annex points, '
+                  f'{lay["references"]} cross-references) and its dates' if lay else "")
     tel_line = (f'The latest TSI is the TEL TSI, {e(tel["act"]["citation"])} '
                 f'of {e(fmt_date(tel["adopted"]))}, which repeals the TAF and TAP TSIs.') if tel else ""
     body = f"""
@@ -171,10 +175,9 @@ def build_index(data: dict, defects: list[dict], thms: dict, ctx: dict) -> str:
 system of the European Union, used to find places where the texts are contradictory, ambiguous or
 wrong. {tel_line}</p>
 <p><strong>Status.</strong> The register of the {len(data["inForce"])} TSIs in force and the acts they replaced is in
-Lean, with machine-checked facts about it. {translated} of {len(reg)} acts have their text translated so far:
-the Official Journal texts still have to be added under <code>sources/</code>. Of the
-{ev["primaryText"] + ev["officialTitle"] + ev["reported"]} recorded sources, {ev["primaryText"]} have been
-checked against the text of an act, {ev["officialTitle"]} are verbatim catalogue titles, and
+Lean, with machine-checked facts about it. {translated} of {len(reg)} acts have their text translated so far{tel_status}.
+Of the {sum(ev.values())} recorded sources, {ev["primaryText"]} quote the Official Journal,
+{ev.get("consolidatedText", 0)} quote a consolidated version, {ev["officialTitle"]} are verbatim catalogue titles, and
 {ev["reported"]} are reported by other pages and still to be checked.</p>
 <div class="stats">
 {stat(len(data["inForce"]), "TSIs in force")}
@@ -201,10 +204,12 @@ Every theorem is checked by Lean's kernel, and <code>AuditAxioms.lean</code> rej
 </ol>
 <h2>Limits</h2>
 <ul>
-<li>No TSI text is translated yet; the register facts other than the TEL TSI title come from pages that
-report them, and are marked as such until checked against the acts.</li>
-<li>The lists of amending acts are those found, not all amendments; dates of entry into force and
-application are not recorded.</li>
+<li>The normative content of the TSIs (requirements, data exchanges) is not translated yet: what is checked
+is the identity, dates, repeals and layout of the acts.</li>
+<li>Most amendments come from pages that report them, and are marked as such until checked against the acts.
+The lists of amending acts are those found, not all amendments.</li>
+<li>The texts read are kept outside the repository; <code>tools/verify_sources.py</code> checks the quotes
+where the files are present, and their SHA-256 is committed.</li>
 <li>The layout extraction is heuristic: rejected heading candidates are listed for a reader to check.</li>
 </ul>
 """
@@ -352,19 +357,75 @@ def act_cell(a: dict) -> str:
     return f'<a href="{e(a["url"])}">{e(a["short"])}</a>'
 
 
+def source_item(s: dict) -> str:
+    quote = (f'<blockquote>{e(s["quote"])}</blockquote><span class="muted">{e(s["file"])}</span>'
+             if s.get("quote") else "")
+    return (f'<li><a href="{e(s["url"])}">{e(s["note"])}</a> <span class="muted">({e(s["evidence"])})</span>'
+            f'{quote}</li>')
+
+
+def dated_rows(items: list[dict]) -> str:
+    return "".join(f'<tr><td>{e(d["place"])}</td><td>{e(fmt_date(d["date"]))}</td>'
+                   f'<td>{e(", ".join(d["provisions"]))}</td><td><q>{e(d["quote"])}</q></td></tr>' for d in items)
+
+
+def build_tel_section(tel: dict | None) -> str:
+    if not tel:
+        return ""
+    lay = tel["layout"]
+    dangling = "".join(f'<li>{e(r["from"])} refers to {e(r["to"])}, which the act does not contain</li>'
+                       for r in lay["dangling"]) or "<li>None</li>"
+    head = "<thead><tr><th>Where</th><th>Date</th><th>Provisions</th><th>Words read</th></tr></thead>"
+    return f"""
+<h2>TEL TSI: dates and layout</h2>
+<p>Published on {e(fmt_date(tel["published"]))}; in force from {e(fmt_date(tel["entryIntoForce"]))}, the twentieth
+day after publication (Article 27(1)). Computed in <a href="{lean_href("LeanTsiRailways/Specs/Tel.lean")}"><code>Specs.Tel</code></a>.</p>
+<h3>Provisions applying later (Article 27)</h3>
+<div class="scroll"><table>{head}<tbody>{dated_rows(tel["application"])}</tbody></table></div>
+<h3>Dated obligations</h3>
+<div class="scroll"><table>{head}<tbody>{dated_rows(tel["deadlines"])}</tbody></table></div>
+<h3>Layout checks</h3>
+<p>{lay["articles"]} articles, {lay["points"]} Annex points, {lay["appendices"]} appendices and parts,
+{lay["indexes"]} referenced documents, {lay["tocEntries"]} table-of-contents entries and {lay["references"]}
+cross-references, generated from the text in <a href="{lean_href("LeanTsiRailways/Specs/Tel/Text.lean")}"><code>Specs.Tel.Text</code></a>.
+Orphan points: {lay["orphans"]}; numbering gaps: {lay["numberingGaps"]}; duplicate numbers: {lay["duplicates"]};
+table of contents against the body: {lay["tocMismatches"]} differences. References that point nowhere:</p>
+<ul>{dangling}</ul>
+"""
+
+
+def build_related(related: list[dict]) -> str:
+    if not related:
+        return ""
+    rows = "".join(
+        f'<tr><td><strong>{e(r["name"])}</strong></td><td>{act_cell(r["act"])}</td>'
+        f'<td>{e(fmt_date(r["adopted"]))}</td><td>{e(r["relation"])}</td>'
+        f'<td><details><summary>Sources</summary><ul>{"".join(source_item(s) for s in r["sources"])}</ul></details></td></tr>'
+        for r in related)
+    return f"""
+<h2>Related acts</h2>
+<p>Acts that are not TSIs but bear on them, recorded in <a href="{lean_href("LeanTsiRailways/Related.lean")}">
+<code>LeanTsiRailways.Related</code></a>.</p>
+<div class="scroll"><table><thead><tr><th>Act</th><th>Number</th><th>Adopted</th><th>Relation to the TSIs</th><th>Evidence</th></tr></thead>
+<tbody>{rows}</tbody></table></div>
+"""
+
+
 def build_specs(data: dict, thms: dict, coverage: dict[str, str], ctx: dict) -> str:
     rows = []
     for r in data["register"]:
         status = ("In force" if r["inForce"] else
                   "Repealed by " + ", ".join(act_cell(a) for a in r["repealedBy"]))
-        amended = ", ".join(act_cell(a) for a in r["amendedBy"]) or "None recorded"
+        quoted = {q["act"] for q in data.get("amendmentsQuoted", []) if q["tsi"] == r["tsi"]}
+        amended = ", ".join(act_cell(a) + ("" if a["short"] in quoted else
+                                           ' <span class="badge ev-reported" title="Reported, not read">reported</span>')
+                            for a in r["amendedBy"]) or "None recorded"
         cov = coverage.get(r["act"]["celex"])
         text = (f'<a href="coverage/{e(cov)}.html">{e(r["translation"] or "Coverage")}</a>'
                 if cov else (e(r["translation"]) if r["translation"] else "Not yet"))
         ev = sorted({s["evidence"] for s in r["sources"]})
         evid = "".join(f'<span class="badge ev-{e(x)}" title="{e(EVIDENCE[x])}">{e(x)}</span>' for x in ev)
-        srcs = "".join(f'<li><a href="{e(s["url"])}">{e(s["note"])}</a> <span class="muted">({e(s["evidence"])})</span></li>'
-                       for s in r["sources"])
+        srcs = "".join(source_item(s) for s in r["sources"])
         rows.append(f"""<tr class="{'' if r['inForce'] else 'repealed'}">
 <td><strong>{e(r["tsi"])}</strong><br><span class="muted">{e(r["subject"])}</span></td>
 <td>{act_cell(r["act"])}<br><span class="muted">{e(r["act"]["citation"])}</span></td>
@@ -388,6 +449,8 @@ TEL TSI, and of the 2016 CCS TSI by the 2023 one, can be checked.</p>
 <div class="scroll"><table class="register">
 <thead><tr><th>TSI</th><th>Act</th><th>Adopted</th><th>Status</th><th>Amended by (found)</th><th>Text in Lean</th><th>Evidence</th></tr></thead>
 <tbody>{"".join(rows)}</tbody></table></div>
+{build_related(data.get("related", []))}
+{build_tel_section(data.get("tel"))}
 <h2>Checks on the register</h2>
 <table><thead><tr><th>Statement</th><th>Theorem</th><th>Value</th></tr></thead><tbody>{checks}</tbody></table>
 <h2>Theorems</h2>
@@ -633,7 +696,8 @@ tr.repealed td { color: var(--muted); }
   border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
 .kind-normative { color: var(--red); } .kind-minor { color: var(--amber); } .kind-known { color: var(--gray); }
 .effect { color: var(--accent); }
-.ev-primaryText { color: var(--green); } .ev-officialTitle { color: var(--accent); } .ev-reported { color: var(--amber); }
+.ev-primaryText { color: var(--green); } .ev-consolidatedText { color: var(--green); }
+.ev-officialTitle { color: var(--accent); } .ev-reported { color: var(--amber); }
 ul.legend { list-style: none; padding: 0; } ul.legend li { margin: 0.2rem 0; }
 .filters { display: flex; flex-wrap: wrap; gap: 0.6rem 1rem; align-items: end; padding: 0.8rem;
   background: var(--panel); border: 1px solid var(--line); border-radius: 8px; margin: 1rem 0; }

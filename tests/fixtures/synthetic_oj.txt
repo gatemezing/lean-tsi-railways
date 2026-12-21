@@ -13,14 +13,24 @@ Subject matter
 This Regulation lays down the synthetic specification set out in the Annex.
 Article 2
 Scope
-The specification applies as set out in points 1.1 and 2.1 of the Annex.
+1. The specification applies as set out in points 1.1 and 2.1 of the Annex.
+2. The exceptions to paragraph 1 are listed in Appendix A, index [2], and in paragraph 3.
 Article 3
 Entry into force
-This Regulation shall enter into force as set out in Article 2. See also Article 4.
+This Regulation shall enter into force as set out in Article 2(1). See also Article 4 and Article 2(5).
 OJ L, 1.1.2099
 ELI: http://data.europa.eu/eli/reg_impl/2099/1/oj
 1/3
-ANNEX
+ANNEX
+TABLE OF CONTENTS
+1.      Introduction . . . . . . . . . . . . . . 2
+1.1.    Technical scope . . . . . . . . . . . . 2
+1.2.    Geographical scope . . . . . . . . . . 2
+2.      Functions . . . . . . . . . . . . . . . 2
+2.1.    General requirements . . . . . . . . . 2
+2.2.    Interfaces . . . . . . . . . . . . . . . 3
+2.3.    Data exchange . . . . . . . . . . . . . 2
+APPENDIX A   LIST OF REQUIREMENTS . . . . . . . 3
 1. INTRODUCTION
 1.1. Technical scope
 The technical scope is defined in point
@@ -29,7 +39,8 @@ The technical scope is defined in point
 2. FUNCTIONS
 2.1. General
 Requirements are listed in Appendix A and Appendix B.
-2.3. Data exchange
+2/3
+2.3. Data exchange
 The data exchange follows point 4.2.1 of the Annex to Regulation (EU) 2019/773 and point 2.1.
 2.3. Data quality
 1.4. Out of order
@@ -37,3 +48,7 @@ The data exchange follows point 4.2.1 of the Annex to Regulation (EU) 2019/773 a
 1. The undertaking shall publish data.
 Appendix A
 List of requirements
+A.1 Mandatory requirements
+[1] EN 00000 Synthetic standard
+[2] Synthetic technical document
+The documents are listed as index [1] and index [3].

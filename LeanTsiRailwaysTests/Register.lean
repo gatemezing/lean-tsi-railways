@@ -34,8 +34,22 @@ example : ({ tel with title := none, adopted := some ⟨2026, 2, 7⟩ } : TsiAct
 example : ccs2016.inForce = false ∧ ccs.inForce = true ∧ wag.inForce = true := by decide +kernel
 example : inForce.length = 10 ∧ register.length = 13 := by decide +kernel
 
--- Evidence: nothing in the register is checked against the Official Journal text yet.
-example : evidenceCount .primaryText = 0 := by decide +kernel
-example : evidenceCount .officialTitle > 0 := by decide +kernel
+-- Evidence: the facts of every entry are quoted from the Official Journal.
+example : evidenceCount .primaryText > 0 ∧ evidenceCount .officialTitle = 1 := by decide +kernel
+example : tel.quoted = true ∧ taf.quoted = true := by decide +kernel
+
+-- `quoted` is not vacuous: a date, a title or a repeal that the words read do not give fails.
+example : ({ taf with adopted := some ⟨2014, 12, 12⟩ } : TsiAct).quoted = false := by decide +kernel
+example : ({ taf with title := some "Commission Regulation (EU) No 1305/2014 of 11 December 2014 on freight" } :
+    TsiAct).quoted = false := by decide +kernel
+example : ({ tel with repeals := tel.repeals ++ [ccs2016.act] } : TsiAct).quoted = false := by
+  decide +kernel
+-- Words from a reported or catalogue source do not count.
+example : ({ taf with sources := [{ qTaf with evidence := .reported }] } : TsiAct).quoted = false := by
+  decide +kernel
+
+-- An amendment is quoted only when the words read name it.
+example : srt.amendmentQuoted reg2019_776 = true ∧ wag.amendmentQuoted reg2019_776 = false := by
+  decide +kernel
 
 end LeanTsiRailwaysTests.Register

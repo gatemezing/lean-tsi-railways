@@ -4,37 +4,59 @@
 
 - Commission Implementing Regulation (EU) 2026/253 of 6 February 2026 on a technical
   specification relating to the telematics subsystem of the rail system in the European Union
-  for interoperability of data sharing in rail transport (TEL TSI) and repealing Regulations (EU)
-  No 454/2011 (TAP TSI) and (EU) No 1305/2014 (TAF TSI).
+  for interoperability of data sharing in rail transport (‘TEL TSI’) and repealing Regulations
+  (EU) No 454/2011 (‘TAP TSI’) and (EU) No 1305/2014 (‘TAF TSI’).
 - CELEX: `32026R0253`. ELI: http://data.europa.eu/eli/reg_impl/2026/253/oj
-- Text used: none yet. The title is taken verbatim from the catalogue entry of the Publications
-  Office. The Official Journal text has to be saved as `sources/32026R0253.pdf` (see
-  `sources/README.md`).
+- Text used: the act as published, OJ L, 2026/253, 10.2.2026, kept as
+  `sources/OJ_L_202600253_EN_TXT.pdf` (SHA-256 in `sources/SHA256SUMS`). Every fact below quotes
+  the words read, and `tools/verify_sources.py` checks the quotes against the file.
 
-Lean files: [`LeanTsiRailways/Specs/Tel.lean`](../LeanTsiRailways/Specs/Tel.lean), register entry in
+Lean files: [`LeanTsiRailways/Specs/Tel.lean`](../LeanTsiRailways/Specs/Tel.lean) (identity,
+dates, defects), [`LeanTsiRailways/Specs/Tel/Text.lean`](../LeanTsiRailways/Specs/Tel/Text.lean)
+(layout, generated from the text), register entry in
 [`LeanTsiRailways/Register.lean`](../LeanTsiRailways/Register.lean).
 
 ## Summary
 
-3 rows: 3 full, 0 simplified, 0 parameter, 0 omitted. The enacting terms and the Annex are not yet
-translated, so the normative items of the act are not yet counted.
+16 rows: 13 full, 2 simplified, 0 parameter, 1 not yet. The identity, repeals, dates and layout of
+the act are translated; the normative content of the articles and of the Annex (what data is
+exchanged, by whom, how) is not.
 
 ## Coverage table
 
 | Part | Item | Lean declaration | Status | Note |
 |---|---|---|---|---|
-| Title | Number, form, date of adoption | `Register.tel`, `Specs.Tel.title_opens_with_citation`, `Register.titles_consistent` | full | Checked against the verbatim title. |
-| Title | Repeals Regulation (EU) No 454/2011 (TAP TSI) and (EU) No 1305/2014 (TAF TSI) | `Register.tel`, `Specs.Tel.title_names_tsis`, `Specs.Tel.repeals_as_titled`, `Register.taf_tap_replaced_by_tel` | full | The repeal is read from the title; the article that repeals them, and its date of effect, are not yet translated. |
-| Title | The act is the "TEL TSI" | `Specs.Tel.title_names_tsis` | full | |
-| Articles | Enacting terms | | not yet | Needs the Official Journal text. |
-| Annex | Technical specification | | not yet | Needs the Official Journal text. |
+| Title | Number, form, date of adoption | `Register.tel`, `Specs.Tel.title_opens_with_citation`, `Register.all_quoted` | full | Title as cited in Annex IX of Regulation (EU) 2026/1184. |
+| Title | The act is the ‘TEL TSI’; 454/2011 is the TAP TSI, 1305/2014 the TAF TSI | `Specs.Tel.title_names_tsis` | full | |
+| Article 25(1) | Repeal of 454/2011 and 1305/2014 | `Register.tel`, `Specs.Tel.repeals_as_titled`, `Register.taf_tap_replaced_by_tel` | full | Quoted from Article 25(1). |
+| Header | Publication on 10 February 2026 | `Specs.Tel.published` | full | Page header "OJ L, 10.2.2026". |
+| Article 27(1) | Entry into force on the twentieth day after publication: 2 March 2026 | `Specs.Tel.entryIntoForce`, `Specs.Tel.entry_into_force` | full | Computed with `Date.addDays`. |
+| Article 27(2) | Articles 8(1)(a), (c), (d), 8(2), 9(2), 11(1), 12(1) apply from 2 September 2026 | `Specs.Tel.application` | simplified | Points (a), (c), (d) of Article 8(1) are read as Article 8(1): the layout does not number points of paragraphs. |
+| Article 27(3) | Article 9(3) to (6) apply from 15 March 2026 | `Specs.Tel.application` | full | |
+| Article 27(4) | Articles 8(1)(b), 9(1), 17(1), 18 apply from 2 March 2027 | `Specs.Tel.application` | simplified | Article 8(1)(b) read as Article 8(1), as for 27(2). |
+| Article 27 | No provision applies before entry into force; the table covers every reference of Article 27 | `Specs.Tel.application_after_entry_into_force`, `Specs.Tel.application_covers_article27` | full | |
+| Articles 9(7), 11(2), 16(2), 20(4), 21(4), 23 | Dated obligations | `Specs.Tel.deadlines`, `Specs.Tel.dates_quoted` | full | Date, provision and words read for each. |
+| Article 11(1)-(2) | The template of 11(1) applies before the 11(2) deadline that uses it | `Specs.Tel.article11_template_before_deadline` | full | |
+| Article 23(b) | Reference to Article 11(5) | `Specs.Tel.tel1_article23_refers_to_missing_paragraph` | full | Defect TEL-1: Article 11 has four paragraphs. |
+| Annex 1.2.1(2) | Reservation of organisation codes until 31 December 2025 | `Specs.Tel.tel2_reservation_ended_before_adoption`, `Specs.Tel.deadlines_before_entry_into_force` | full | Defect TEL-2: the period ends before adoption. |
+| Whole act | Layout: 27 articles and their paragraphs, 138 Annex points, 26 appendices and parts, 23 referenced documents, 164 table-of-contents entries, 718 cross-references | `Specs.Tel.Text.text` and its 10 theorems | full | Generated by `tools/oj_extract.py`; one dangling reference (TEL-1), no orphan, gap or duplicate, table of contents in agreement with the body. |
+| Recital (41) | Reference to Article 4(1) of the RINF regulation 2019/777 | `Related.tsis_named` | full | |
+| Articles 1-26, Annex | Normative content: data exchanges, actors, obligations | | not yet | |
+
+## Notes on the layout
+
+- Twelve body headings of the Annex are printed letter-spaced, and come out of the PDF with
+  spaces inside words ("Wagon depar ture"). Where a heading equals its table-of-contents entry
+  once spaces and case are ignored, the extractor uses the spacing of the table (listed under
+  `respaced` in the JSON report).
+- The tables of Appendix A cite points of other TSIs in a column "Reference in the OPE TSI"
+  (or NOI, CCS...). The extractor drops that column, so "Appendix J" of the OPE TSI is not read
+  as an appendix of this act.
+- Ranges ("points 2.3.2 to 2.3.9", "Article 9(3) to (6)") are checked at their two ends only.
 
 ## Next steps
 
-1. Save the Official Journal PDF as `sources/32026R0253.pdf` and record its SHA-256 in
-   `sources/SHA256SUMS`.
-2. Generate the layout:
-   `python3 tools/oj_extract.py sources/32026R0253.pdf --namespace LeanTsiRailways.Specs.Tel.Text --title "TEL TSI" --lean LeanTsiRailways/Specs/Tel/Text.lean --json build/tel-layout.json`,
-   check the `rejected` list of the JSON report against the text, and import the module.
-3. Translate the enacting terms and the Annex point by point, adding one row per normative item
+1. Translate the articles one by one: for each obligation, who it binds, what it requires and
+   from when (Article 27), with its article and paragraph in the doc comment, one row per item
    here.
+2. Then the Annex, point by point, starting with the data exchanges of sections 2 to 4.

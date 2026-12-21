@@ -15,12 +15,10 @@ The method is that of [Lean Semantic Web](https://github.com/bio-ontology-resear
 |---|---|
 | TSIs in the register | 10 in force (WAG, INF, PRM, ENE, LOC&PAS, SRT, NOI, CCS, OPE, TEL), 3 repealed acts (TAF, TAP, CCS 2016) |
 | Latest TSI | TEL TSI, Commission Implementing Regulation (EU) 2026/253 of 6 February 2026, which repeals the TAP TSI (Regulation (EU) No 454/2011) and the TAF TSI (Regulation (EU) No 1305/2014) |
-| Acts with text translated | 0: the Official Journal texts still have to be saved under [`sources/`](sources/README.md) |
-| Facts checked against the act | 0. The TEL TSI title is the verbatim catalogue title; the other register facts are reported by other pages, and each is marked as such (`Register.Evidence`) |
-| Flaws published | 0 |
-
-The register, the layout model and the extractor are ready. The work on the acts themselves
-starts with the TEL TSI once its text is in `sources/`; see [`coverage/tel.md`](coverage/tel.md).
+| TEL TSI | Layout generated from the Official Journal text (27 articles, 138 Annex points, 718 cross-references), its dates (entry into force on 2 March 2026, application, deadlines) and repeals; normative content not yet ([`coverage/tel.md`](coverage/tel.md)) |
+| Register facts read in the Official Journal | The number, date of adoption and repeals of all 13 acts, and the titles of 11, each with the words read and the file they were read in ([`sources/`](sources/README.md)); three amendments. The other amendments are reported by other pages, and marked as such (`Register.Evidence`) |
+| Related acts | RINF (2019/777), the capacity regulation (2026/1184), the TEN-T guidelines (2024/1679) |
+| Flaws reported | 3, not yet reviewed by a second reader ([`defects/`](defects/README.md)): TEL-1, Article 23(b) refers to a missing Article 11(5); TEL-2, a reservation of organisation codes ends before the act was adopted; OPE-A1, a footnote of 2023/1693 cites "2016/91" for 2016/919 |
 
 ## Layout
 
@@ -29,14 +27,17 @@ starts with the TEL TSI once its text is in `sources/`; see [`coverage/tel.md`](
 | [`LeanTsiRailways/Core/LegalAct.lean`](LeanTsiRailways/Core/LegalAct.lean) | EU acts: citation, CELEX, ELI, dates |
 | [`LeanTsiRailways/Core/Document.lean`](LeanTsiRailways/Core/Document.lean) | Layout of an act (articles, Annex points, appendices, cross-references) and its checks: dangling references, orphan points, numbering gaps, duplicates |
 | [`LeanTsiRailways/Register.lean`](LeanTsiRailways/Register.lean) | The TSI acts, what repeals what, the source and evidence of each fact, and theorems about the register |
-| [`LeanTsiRailways/Specs/Tel.lean`](LeanTsiRailways/Specs/Tel.lean) | TEL TSI: identity and title so far; `Specs/Tel/Text.lean` is generated from the text |
-| [`LeanTsiRailways/Export.lean`](LeanTsiRailways/Export.lean), [`Main.lean`](Main.lean) | `lake exe tsi-export`: the register and its checks as JSON, for the site |
+| [`LeanTsiRailways/Related.lean`](LeanTsiRailways/Related.lean) | Acts that bear on the TSIs: RINF, capacity, TEN-T |
+| [`LeanTsiRailways/Specs/Tel.lean`](LeanTsiRailways/Specs/Tel.lean) | TEL TSI: identity, dates, defects; [`Specs/Tel/Text.lean`](LeanTsiRailways/Specs/Tel/Text.lean) is its layout, generated from the text |
+| [`LeanTsiRailways/Export.lean`](LeanTsiRailways/Export.lean), [`Main.lean`](Main.lean) | `lake exe tsi-export`: the register, the checks and every quoted source as JSON, for the site and the source check |
 | [`LeanTsiRailwaysTests/`](LeanTsiRailwaysTests/) | Lean tests, including mutation tests of the register checks and a module generated from a synthetic fixture |
 | [`AuditAxioms.lean`](AuditAxioms.lean) | Fails if any theorem depends on `sorry`, `native_decide` or an axiom other than `propext`, `Classical.choice`, `Quot.sound` |
 | [`tools/oj_extract.py`](tools/oj_extract.py) | Official Journal text → layout as Lean data and a JSON report |
+| [`tools/verify_sources.py`](tools/verify_sources.py) | Checks every quote against its file in `sources/`, and the file against `sources/SHA256SUMS` |
 | [`tools/build_site.py`](tools/build_site.py) | The static site: overview, flaws (with filters), specifications, coverage, Lean sources with line anchors |
 | [`coverage/`](coverage/README.md), [`defects/`](defects/README.md), [`sources/`](sources/README.md) | Coverage per act, flaw reports, the texts used |
-| [`tests/`](tests/) | Python tests of the extractor and the site builder |
+| [`tests/`](tests/) | Python tests of the extractor, the source check and the site builder |
+| [`howto/`](howto/README.md) | How to use these checks while drafting a new TSI or a revision |
 
 ## Build and check
 
@@ -48,18 +49,28 @@ are no other dependencies (`pdftotext` from poppler for PDF input to the extract
 scripts/check.sh
 ```
 
-runs `lake build` (library, Lean tests, export tool), the axiom audit, the Python tests, and
+runs `lake build` (library, Lean tests, export tool), the axiom audit, the Python tests, the check
+of every quote against `sources/` (skipped for files not present, as in CI), the check that the
+committed TEL TSI layout is what the extractor makes of the text (when the PDF is present), and
 builds the site into `public/`, failing on any broken internal link.
 
 ## Web site
 
-`.gitlab-ci.yml` publishes `public/` with GitLab Pages from the default branch.
-`.github/workflows/ci.yml` runs the same checks on GitHub and uploads the site as an artifact.
+`.gitlab-ci.yml` publishes `public/` with GitLab Pages from the default branch; on other branches
+its `check` job runs the same checks and keeps `public/` as an artifact for a week.
+
+On GitHub, `.github/workflows/ci.yml` runs the same checks on pull requests and pushes to `main`,
+and uploads the site as an artifact named `site`. `.github/workflows/pages.yml` runs them again
+on pushes to `main` and deploys `public/` to GitHub Pages; it needs Settings > Pages > Build and
+deployment > Source set to "GitHub Actions".
+
+Neither CI has the files of `sources/` (they are not committed), so the quotes are checked only
+where the files are present.
 
 ## Adding an act
 
-1. Save the Official Journal PDF as `sources/<CELEX>.pdf` and add its SHA-256 to `sources/SHA256SUMS`.
+1. Save the Official Journal PDF under `sources/` and add its SHA-256 to `sources/SHA256SUMS`.
 2. Generate its layout with `tools/oj_extract.py` (command in `sources/README.md`), check the
-   report's `rejected` list against the text, and import the module.
-3. Set the entry's `translation` in `Register.lean`, add facts read in the text with
-   `Evidence.primaryText`, and start the coverage file.
+   report's `rejected` and `respaced` lists against the text, and import the module.
+3. Declare the file as a `SourceFile` in `Register.lean`, quote what you read with
+   `SourceFile.quote`, set the entry's `translation`, and start the coverage file.

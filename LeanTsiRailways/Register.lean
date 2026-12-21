@@ -8,8 +8,9 @@ import LeanTsiRailways.Core.LegalAct
   where each fact comes from.
 
   **Evidence.** Every entry carries its sources, and every source says how the fact was obtained
-  (`Evidence`).  The number, date of adoption and title of every act, and every repeal, were
-  read in an act published in the Official Journal, a copy of which is in `sources/`: in the act
+  (`Evidence`).  The number and date of adoption of every act, its title where one is recorded
+  (all but the SRT TSI and the CCS TSI of 2016), and every repeal, were read in an act published
+  in the Official Journal, a copy of which is in `sources/`: in the act
   itself, or in its citation by a later act (TSIs cite each other in their footnotes).  Such a
   source quotes the words read; `tools/verify_sources.py` checks that the words occur in the file
   and that the file is the one whose SHA-256 is in `sources/SHA256SUMS`, and the theorems below
@@ -387,8 +388,8 @@ def titlesConsistent : Bool := register.all (·.titleConsistent)
 /-- One act in force per TSI. -/
 def oneActPerTsi : Bool := decide (inForce.map (·.tsi)).Nodup
 
-/-- Every act's number, date of adoption, title and repeals are in words read in the Official
-    Journal. -/
+/-- Every act's number, date of adoption, recorded title and repeals are in words read in the
+    Official Journal. -/
 def allQuoted : Bool := register.all (·.quoted)
 
 /-- Every source read names a file in `sourceFiles`, and quotes words.  (Emptiness is tested
@@ -418,8 +419,8 @@ theorem titles_consistent : titlesConsistent = true := by decide +kernel
 /-- One act in force per TSI. -/
 theorem one_act_per_tsi : oneActPerTsi = true := by decide +kernel
 
-/-- The number, date of adoption, title and repeals of every act in the register are in words
-    read in the Official Journal. -/
+/-- The number, date of adoption, recorded title and repeals of every act in the register are in
+    words read in the Official Journal. -/
 theorem all_quoted : allQuoted = true := by decide +kernel
 
 /-- Every source read names one of the files in `sources/`, and quotes the words read. -/
@@ -446,5 +447,26 @@ theorem taf_tap_replaced_by_tel :
 
 /-- The CCS TSI of 2016 is repealed by the CCS TSI of 2023. -/
 theorem ccs2016_replaced : repealedBy ccs2016.act = [ccs.act] := by decide +kernel
+
+/-! ## Defects in the acts read -/
+
+/-- Footnote (5) of Implementing Regulation (EU) 2023/1693, which amends the OPE TSI: the
+    citation of the CCS TSI, as printed on page L 222/2. -/
+def qOpeAmendmentFootnote5 : Source := fileOpeAmendment.quote "footnote (5), page L 222/2"
+  "Commission Implementing Regulation (EU) 2023/1695 of 10 August 2023 on the technical specification for interoperability relating to the control-command and signalling subsystems of the rail system in the European Union and repealing Regulation (EU) 2016/91 (see page 380 of this Official Journal)."
+
+/-- Sources quoted for defects, not for register facts. -/
+def defectSources : List Source := [qOpeAmendmentFootnote5]
+
+/-- **OPE-A1.** Footnote (5) of Implementing Regulation (EU) 2023/1693 cites the CCS TSI
+    2023/1695 as "repealing Regulation (EU) 2016/91".  The CCS TSI repeals 2016/919: so says its
+    citation in footnote (28) of the TEL TSI, and so says the register. -/
+theorem ope_amendment_cites_wrong_repeal :
+    occursIn ccs.act.shortCitation qOpeAmendmentFootnote5.quote ∧
+    occursIn "repealing Regulation (EU) 2016/91 (" qOpeAmendmentFootnote5.quote ∧
+    occursIn ccs2016.act.shortCitation qOpeAmendmentFootnote5.quote = false ∧
+    occursIn ("repealing Regulation " ++ ccs2016.act.shortCitation) qCcs.quote ∧
+    ccs.repeals = [ccs2016.act] := by
+  decide +kernel
 
 end LeanTsiRailways.Register

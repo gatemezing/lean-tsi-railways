@@ -1,7 +1,10 @@
 # Flaws in the TSIs
 
 Each flaw found while translating a TSI is reported in `defects.json` and published on the site's
-"Flaws" page. No flaw is reported yet: no act's text has been translated so far.
+"Flaws" page. Three are reported: TEL-1, TEL-2 (TEL TSI) and OPE-A1 (the 2023 amendment of the
+OPE TSI). None has been reviewed by a second reader yet, which their analysis says.
+
+The `passage` of each entry is verbatim from the Official Journal text in `sources/`.
 
 An entry is published only if its Lean theorem exists in the sources: `tools/build_site.py`
 refuses an entry whose `lean` name is not a theorem stated in the Lean files.

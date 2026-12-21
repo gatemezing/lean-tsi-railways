@@ -1,1 +1,53 @@
-[]
+[
+  {
+    "id": "TEL-1",
+    "tsi": "TEL",
+    "section": "Article 23, point (b)",
+    "title": "Article 23(b) refers to an Article 11(5) that does not exist",
+    "kind": "normative",
+    "effect": "na",
+    "passage": "(b) converting the list of specific data requirements based on positively assessed national rules referred to in Article 11(5) of this Regulation into harmonised specifications, specific cases, or open point as appropriate;",
+    "lean": "LeanTsiRailways.Specs.Tel.tel1_article23_refers_to_missing_paragraph",
+    "earlier_reports": "None found: a web search on 21 December 2026 found no corrigendum to Implementing Regulation (EU) 2026/253; EUR-Lex was not checked directly.",
+    "analysis": [
+      "Article 11 has four paragraphs; the layout generated from the Official Journal text finds no other reference in the act whose target is missing (718 references checked).",
+      "Article 11 does not mention “positively assessed national rules” at all: it is about network-specific data requirements shared with the Agency (paragraph 2), harmonised or listed as specific cases (paragraphs 3 and 4). The list that Article 23(b) asks the Agency to convert is therefore not defined by the act.",
+      "Effect: the obligation falls on the Agency's recommendation due by 31 December 2028; there is no implementation whose behaviour could differ, hence “not applicable”.",
+      "Not yet reviewed by a second reader, as the method requires before a flaw is confirmed."
+    ]
+  },
+  {
+    "id": "TEL-2",
+    "tsi": "TEL",
+    "section": "Annex, point 1.2.1(2)",
+    "title": "A reservation of organisation codes ends on 31 December 2025, before the act was adopted",
+    "kind": "normative",
+    "effect": "nottested",
+    "passage": "(2) Until 31 December 2025, a specific range of organisation codes shall be reserved for organisations falling within the scope of this Regulation.",
+    "lean": "LeanTsiRailways.Specs.Tel.tel2_reservation_ended_before_adoption",
+    "earlier_reports": "None found: a web search on 21 December 2026 found no corrigendum to Implementing Regulation (EU) 2026/253; EUR-Lex was not checked directly.",
+    "analysis": [
+      "The act was adopted on 6 February 2026 and entered into force on 2 March 2026 (Article 27(1): the twentieth day after publication on 10 February 2026, computed in Lean). The period of the obligation ended before either date, so the obligation never applies.",
+      "It is the only dated obligation of the act that falls before its entry into force (theorem deadlines_before_entry_into_force).",
+      "Possible readings: a date carried over from an earlier draft or from the repealed TAF/TAP TSIs, or a period meant to start rather than end. The text gives no way to choose.",
+      "Not tested: how the allocation of organisation codes treats the reserved range has not been checked.",
+      "Not yet reviewed by a second reader."
+    ]
+  },
+  {
+    "id": "OPE-A1",
+    "tsi": "OPE",
+    "section": "Implementing Regulation (EU) 2023/1693, footnote (5)",
+    "title": "The amendment of the OPE TSI cites the CCS TSI as repealing Regulation (EU) 2016/91 instead of 2016/919",
+    "kind": "minor",
+    "effect": "na",
+    "passage": "Commission Implementing Regulation (EU) 2023/1695 of 10 August 2023 on the technical specification for interoperability relating to the control-command and signalling subsystems of the rail system in the European Union and repealing Regulation (EU) 2016/91 (see page 380 of this Official Journal).",
+    "lean": "LeanTsiRailways.Register.ope_amendment_cites_wrong_repeal",
+    "earlier_reports": "Not checked for a corrigendum.",
+    "analysis": [
+      "Read on page L 222/2 of OJ L 222, 8.9.2023, and checked on a rendering of that page: the number is printed “2016/91”, so this is not a text-extraction error.",
+      "The CCS TSI repeals Regulation (EU) 2016/919: so says its own title as cited in footnote (28) of the TEL TSI, and the register.",
+      "The intended reading is clear, and the footnote is not normative text, hence a minor flaw."
+    ]
+  }
+]

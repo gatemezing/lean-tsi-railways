@@ -21,8 +21,9 @@ the layout checks; Lean recomputes them when the module is built, so the build f
 script and the Lean definitions disagree.
 
 The extraction is heuristic.  Lines that look like Annex headings but were not taken (numbered
-lower than the point before them, too long, a single-level number not in capitals) are listed
-under ``rejected`` in the JSON report, for a reader to check against the text.  A number equal
+lower than the point before them, too long, a single-level number not in capitals, or numbered
+"4.2.2 Heading" without the final dot) are listed under ``rejected`` in the JSON report, for a
+reader to check against the text.  A number equal
 to the one before it is kept, so that a point printed twice is reported as a duplicate.  Acts
 with several annexes have their points pooled, as if there were one Annex.
 
@@ -59,6 +60,8 @@ ARTICLE = re.compile(r"^Article (\d+)$")
 ANNEX = re.compile(r"^ANNEX(?: [IVX]+)?$")
 ADOPTED = re.compile(r"^HAS ADOPTED THIS (?:REGULATION|DECISION|DIRECTIVE):?$")
 POINT = re.compile(r"^(\d+(?:\.\d+)*)\.(?:\s+(.*))?$")
+# "4.2.2 Path details": numbered like a point, but without the final dot the Official Journal prints.
+POINT_NO_DOT = re.compile(r"^(\d+(?:\.\d+)+)\s+([A-Z].*)$")
 PARAGRAPH = re.compile(r"^(\d{1,2})\.\s+\S")
 APPENDIX = re.compile(r"^Appendix ([A-Z])$")
 APPENDIX_PART = re.compile(r"^([A-Z]\.\d+(?:\.[A-Z])?)\s+(\S.*)$")
@@ -338,6 +341,8 @@ def extract(text: str, source: str) -> Extraction:
                 continue
             if not wrapped and (is_heading(no, heading) or len(no) > 1):
                 ex.rejected.append(line if consumed == 1 else f"{line} {heading}")
+        elif POINT_NO_DOT.match(line) and is_heading([0, 0], POINT_NO_DOT.match(line).group(2)):
+            ex.rejected.append(f"{line} (number without a final dot)")
         sections[-1][1].append(line)
         i += 1
 
