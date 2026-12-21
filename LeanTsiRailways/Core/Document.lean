@@ -34,11 +34,14 @@ def PointNo.prevSibling (p : PointNo) : Option PointNo :=
   | _ => none
 
 /-- An article of the enacting terms: its heading and the numbers of its paragraphs
-    (`1.`, `2.`, ... at the start of a line; none for an article of one block). -/
+    (`1.`, `2.`, ... at the start of a line; none for an article of one block).  An article
+    inserted by an amendment, "Article 2a", has the number 2 and the letter "a"; the others have
+    the letter "". -/
 structure Article where
   no : Nat
   heading : String
   paragraphs : List Nat
+  letter : String
   deriving DecidableEq, Repr
 
 /-- A numbered point of the Annex: its heading and the page it is printed on. -/
@@ -67,6 +70,8 @@ structure TocEntry where
 inductive Loc where
   | preamble
   | article (n : Nat)
+  /-- An inserted article: "Article 2a" is `.lettered 2 "a"`. -/
+  | lettered (n : Nat) (letter : String)
   | point (p : PointNo)
   | appendix (a : String)
   deriving DecidableEq, Repr
@@ -78,6 +83,10 @@ inductive Loc where
 inductive Target where
   | article (n : Nat)
   | paragraph (n k : Nat)
+  /-- "Article 6a" -/
+  | lettered (n : Nat) (letter : String)
+  /-- "Article 6a(3)" -/
+  | letteredParagraph (n : Nat) (letter : String) (k : Nat)
   | point (p : PointNo)
   | appendix (a : String)
   | index (i : String)
@@ -123,7 +132,7 @@ namespace ActText
 
 variable (t : ActText)
 
-def articleNos : List Nat := t.articles.map (·.no)
+def articleNos : List Nat := (t.articles.filter (·.letter == "")).map (·.no)
 
 def pointNos : List PointNo := t.points.map (·.no)
 
@@ -132,7 +141,9 @@ def appendixLabels : List String := t.appendices.map (·.label)
 /-- The target of a reference exists in the act. -/
 def resolves : Target → Bool
   | .article n => t.articleNos.contains n
-  | .paragraph n k => t.articles.any fun a => a.no == n && a.paragraphs.contains k
+  | .paragraph n k => t.articles.any fun a => a.no == n && a.letter == "" && a.paragraphs.contains k
+  | .lettered n s => t.articles.any fun a => a.no == n && a.letter == s
+  | .letteredParagraph n s k => t.articles.any fun a => a.no == n && a.letter == s && a.paragraphs.contains k
   | .point p => t.pointNos.contains p
   | .appendix a => t.appendixLabels.contains a
   | .index i => t.indexes.contains i
@@ -140,14 +151,16 @@ def resolves : Target → Bool
 /-- References whose target does not exist in the act, in document order. -/
 def dangling : List CrossRef := t.refs.filter fun r => !t.resolves r.target
 
-/-- The articles are numbered 1, 2, ..., n in order. -/
+/-- The articles are numbered 1, 2, ..., n in order (inserted articles, "Article 2a", left
+    out). -/
 def articlesConsecutive : Bool :=
-  t.articleNos == (List.range t.articles.length).map (· + 1)
+  t.articleNos == (List.range t.articleNos.length).map (· + 1)
 
-/-- Articles whose paragraphs are not numbered 1, 2, ..., n. -/
-def paragraphGaps : List Nat :=
+/-- Articles whose paragraphs are not numbered 1, 2, ..., n: number and letter. -/
+def paragraphGaps : List (Nat × String) :=
   (t.articles.filter fun a =>
-    !a.paragraphs.isEmpty && a.paragraphs != (List.range a.paragraphs.length).map (· + 1)).map (·.no)
+    !a.paragraphs.isEmpty && a.paragraphs != (List.range a.paragraphs.length).map (· + 1)).map
+    fun a => (a.no, a.letter)
 
 /-- Point numbers printed more than once (each listed once, at its first occurrence). -/
 def duplicatePoints : List PointNo :=

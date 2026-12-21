@@ -12,7 +12,7 @@ import LeanTsiRailways.Specs.Tel.Text
   What is translated so far:
   * the act's identity, title and repeals, checked against the register (`Register.tel`);
   * its layout, generated from the text by `tools/oj_extract.py`: articles and their paragraphs,
-    the points and appendices of the Annex, the table of contents, and 740 cross-references
+    the points and appendices of the Annex, the table of contents, and 743 cross-references
     (`LeanTsiRailways.Specs.Tel.Text`);
   * its dates: publication, entry into force (Article 27(1)), the dates from which provisions
     apply (Article 27(2) to (4)), and the dated obligations of the articles and the Annex.

@@ -9,7 +9,7 @@ open LeanTsiRailways.Core
 /-- A clean act: every reference resolves, numbering is complete, and the table of contents
     matches the body. -/
 def clean : ActText :=
-  { articles := [⟨1, "Subject matter", []⟩, ⟨2, "Entry into force", [1, 2]⟩]
+  { articles := [⟨1, "Subject matter", [], ""⟩, ⟨2, "Entry into force", [1, 2], ""⟩]
     points := [⟨[1], "INTRODUCTION", 2⟩, ⟨[1, 1], "Scope", 2⟩, ⟨[1, 2], "Content", 3⟩]
     appendices := [⟨"A", "LIST OF DOCUMENTS", 3⟩, ⟨"A.1", "Standards", 3⟩]
     indexes := ["1", "B.2"]
@@ -35,7 +35,7 @@ example : ∀ r ∈ clean.refs, clean.resolves r.target = true :=
     number skipped, paragraphs out of sequence, and a table of contents that disagrees with the
     body. -/
 def faulty : ActText :=
-  { articles := [⟨1, "Subject matter", [1, 3]⟩, ⟨3, "Entry into force", [1, 2]⟩]
+  { articles := [⟨1, "Subject matter", [1, 3], ""⟩, ⟨3, "Entry into force", [1, 2], ""⟩]
     points := [⟨[1], "INTRODUCTION", 2⟩, ⟨[1, 2], "Content", 2⟩, ⟨[1, 2], "Content again", 3⟩,
                ⟨[2, 1, 1], "Deep", 4⟩]
     appendices := [⟨"A", "DOCUMENTS", 5⟩]
@@ -53,12 +53,31 @@ example : faulty.orphans = [[2, 1, 1]] := by decide +kernel
 example : faulty.siblingGaps = [[1, 2], [1, 2]] := by decide +kernel
 example : faulty.duplicatePoints = [[1, 2]] := by decide +kernel
 example : faulty.articlesConsecutive = false := by decide +kernel
-example : faulty.paragraphGaps = [1] := by decide +kernel
+example : faulty.paragraphGaps = [(1, "")] := by decide +kernel
 example : faulty.tocMissing = ["2.1.1"] := by decide +kernel
 example : faulty.tocExtra = ["1.3"] := by decide +kernel
 /-- "Content" is a prefix of "Contents of the act", so only the second "1.2" disagrees. -/
 example : faulty.tocHeadingMismatches = ["1.2"] := by decide +kernel
 example : faulty.tocPageMismatches = ["1.2", "A"] := by decide +kernel
+
+/-- An amending draft: Article 2a is inserted after Article 2 and has paragraphs of its own;
+    "Article 2" does not name it, nor "Article 2a" an article without a letter. -/
+def amended : ActText :=
+  { articles := [⟨1, "Subject matter", [], ""⟩, ⟨2, "Scope", [1, 2], ""⟩,
+                 ⟨2, "Review", [1, 2, 1], "a"⟩, ⟨3, "Entry into force", [], ""⟩]
+    points := [], appendices := [], indexes := [], toc := []
+    refs := [⟨.article 1, .lettered 2 "a"⟩, ⟨.lettered 2 "a", .paragraph 2 2⟩,
+             ⟨.article 3, .letteredParagraph 2 "a" 2⟩, ⟨.article 3, .letteredParagraph 2 "a" 3⟩,
+             ⟨.article 3, .lettered 3 "a"⟩, ⟨.article 3, .paragraph 2 3⟩] }
+
+-- The inserted article does not break the numbering of the others...
+example : amended.articlesConsecutive = true := by decide +kernel
+example : amended.articleNos = [1, 2, 3] := by decide +kernel
+-- ...its paragraphs are checked like the others'...
+example : amended.paragraphGaps = [(2, "a")] := by decide +kernel
+-- ...and a reference to it resolves only to it.
+example : amended.dangling = [⟨.article 3, .letteredParagraph 2 "a" 3⟩, ⟨.article 3, .lettered 3 "a"⟩,
+    ⟨.article 3, .paragraph 2 3⟩] := by decide +kernel
 
 /-- An act without a table of contents reports nothing missing from it. -/
 example : ({ faulty with toc := [] } : ActText).tocMissing = [] := by decide +kernel

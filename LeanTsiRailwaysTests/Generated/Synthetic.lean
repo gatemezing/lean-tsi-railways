@@ -19,9 +19,9 @@ namespace LeanTsiRailwaysTests.Generated.Synthetic
 open LeanTsiRailways.Core
 
 def articles : List Article := [
-  ⟨1, "Subject matter", []⟩,
-  ⟨2, "Scope", [1, 2]⟩,
-  ⟨3, "Entry into force", []⟩]
+  ⟨1, "Subject matter", [], ""⟩,
+  ⟨2, "Scope", [1, 2], ""⟩,
+  ⟨3, "Entry into force", [], ""⟩]
 
 def points : List Point := [
   ⟨[1], "INTRODUCTION", 2⟩,

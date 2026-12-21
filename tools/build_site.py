@@ -54,6 +54,7 @@ EVIDENCE = {
     "consolidatedText": "Read in a consolidated version (EUR-Lex documentation tool, no legal effect); the quote is checked against the file",
     "officialTitle": "Verbatim title of an official catalogue entry",
     "reported": "Reported elsewhere, not yet checked against the act",
+    "draftText": "Read in a draft (not adopted); the quote is checked against its text without the struck-through words",
 }
 REQUIRED = ("id", "tsi", "section", "title", "kind", "effect", "passage", "lean")
 

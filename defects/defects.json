@@ -10,7 +10,7 @@
     "lean": "LeanTsiRailways.Specs.Tel.tel1_article23_refers_to_missing_paragraph",
     "earlier_reports": "None found: a web search on 21 December 2026 found no corrigendum to Implementing Regulation (EU) 2026/253; EUR-Lex was not checked directly.",
     "analysis": [
-      "Article 11 has four paragraphs. Of the 740 references in the act that the layout generated from the Official Journal text checks, one other has a missing target: point 2.6.8 in Appendix A.2 (TEL-11).",
+      "Article 11 has four paragraphs. Of the 743 references in the act that the layout generated from the Official Journal text checks, one other has a missing target: point 2.6.8 in Appendix A.2 (TEL-11).",
       "Article 11 does not mention “positively assessed national rules” at all: it is about network-specific data requirements shared with the Agency (paragraph 2), harmonised or listed as specific cases (paragraphs 3 and 4). The list that Article 23(b) asks the Agency to convert is therefore not defined by the act.",
       "Effect: the obligation falls on the Agency's recommendation due by 31 December 2028; there is no implementation whose behaviour could differ, hence “not applicable”.",
       "Not yet reviewed by a second reader, as the method requires before a flaw is confirmed."
@@ -182,7 +182,7 @@
     "earlier_reports": "None found: the web search of 21 December 2026 found no corrigendum to Implementing Regulation (EU) 2026/253; EUR-Lex was not checked directly.",
     "analysis": [
       "The passage gives the cells of one row of the table 'Train reporting' (point and heading in the Telematics TSI, then in the OPE TSI), separated by |.",
-      "Point 2.6 of the Annex has sub-points 2.6.1 to 2.6.7 and no point 2.6.8. Of the 740 references in the act that the layout checks, this one and Article 23(b)'s (TEL-1) are the only ones with a missing target.",
+      "Point 2.6 of the Annex has sub-points 2.6.1 to 2.6.7 and no point 2.6.8. Of the 743 references in the act that the layout checks, this one and Article 23(b)'s (TEL-1) are the only ones with a missing target.",
       "The historic record of train data is point 2.7, 'Historic record of train related data'. It records the data 'pursuant to OPE TSI, as referred to in Appendix A', and Article 5(1)(d) cites it for the 'historic record of train data'. No row of Appendix A gives point 2.7, so 2.6.8 most likely means point 2.7, perhaps under an earlier numbering.",
       "Effect: Appendix A only links requirements of two TSIs and binds no one, hence 'not applicable'.",
       "Not yet reviewed by a second reader, as the method requires before a flaw is confirmed."

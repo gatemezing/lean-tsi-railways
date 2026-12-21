@@ -32,7 +32,7 @@ python3 tools/oj_extract.py draft.pdf --namespace Draft.Text --title "Draft TSI"
 It prints a summary line, for example:
 
 ```
-27 articles, 138 points, 26 appendices, 23 indexes, 164 toc entries, 740 internal and 182 external
+27 articles, 138 points, 26 appendices, 23 indexes, 164 toc entries, 743 internal and 193 external
 references, 0 rejected; 2 dangling, 0 orphans, 0 gaps, 0 duplicates, paragraph gaps [], toc missing 0,
 extra 0, heading 0, page 0
 ```
@@ -66,6 +66,35 @@ headed "Reference in the OPE TSI" (or NOI, CCS, ...). If a reference into this a
 treated as external, or the reverse, the sentence is probably ambiguous for a reader too.
 
 Ranges ("points 2.3.2 to 2.3.9") are checked at their two ends.
+
+A placeholder for an act not yet named ("Article 12 of [ABC TSI]") is also a reference into
+another act. Articles inserted by an amendment ("Article 2a") are read as articles of their own,
+and a chain such as "Article 3, paragraph 2, subparagraph 2 of paragraph 3, and paragraph 4 to 6"
+as references to paragraphs 2, 3, 4 and 6 of Article 3.
+
+## A draft with its deletions struck through
+
+A draft edited in a word processor often shows what it deletes struck through. `pdftotext` keeps
+those words and drops the strike, so the extractor would read deleted text as part of the draft.
+Give it `--drop-struck`:
+
+```bash
+python3 tools/oj_extract.py draft.pdf --drop-struck --namespace Draft.Text --title "Draft TSI" \
+  --json build/draft.json
+```
+
+`tools/pdf_struck.py` finds the thin rectangles drawn through the middle of words (an underline,
+drawn under the words, is not a strike), and the text is read without the words they cross. The
+module lists what was left out (`deleted`), and the list numbers whose item is struck but which
+are not struck themselves (`numbersLeft`): a reader of the clean text would see an empty numbered
+item. Look at the pages with a strike before trusting the result (`pdftoppm -png -r 100
+draft.pdf page`). The tool refuses a page it cannot read rather than guessing.
+
+Inserted text is not marked in such PDFs, so what a draft adds is found by comparing it with the
+version in force. Words of the draft that the version in force does not contain can be recorded
+as absences (the `absences` list in the input of `tools/verify_sources.py`, sources in the form
+of `Register.Source`), and the tool checks that they are indeed absent. A quote of a draft,
+marked `draftText`, is checked against its text without the struck-through words.
 
 ## Example: the TEL TSI
 

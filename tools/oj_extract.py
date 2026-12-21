@@ -27,6 +27,10 @@ reader to check against the text.  A number equal
 to the one before it is kept, so that a point printed twice is reported as a duplicate.  Acts
 with several annexes have their points pooled, as if there were one Annex.
 
+With ``--drop-struck`` (for a draft), the words struck through in the PDF are deleted words: they
+are left out of the text read (``tools/pdf_struck.py``), and listed in the report and the module
+(``deleted``), with the list numbers that a deletion left alone (``numbersLeft``).
+
 No third-party Python packages are needed; PDF input needs ``pdftotext`` (poppler).
 """
 
@@ -42,6 +46,8 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 # Running headers and footers of the act-by-act Official Journal (L series), plain and layout.
+PAGE_NUMBER = re.compile(r"^\d{1,3}$")
+
 NOISE = [re.compile(p) for p in (
     r"^EN$",
     r"^OJ L, \d{1,2}\.\d{1,2}\.\d{4}$",
@@ -56,7 +62,7 @@ NOISE = [re.compile(p) for p in (
     r"^L series$",
 )]
 
-ARTICLE = re.compile(r"^Article (\d+)$")
+ARTICLE = re.compile(r"^Article (\d+)([a-z]?)$")
 ANNEX = re.compile(r"^ANNEX(?: [IVX]+)?$")
 ADOPTED = re.compile(r"^HAS ADOPTED THIS (?:REGULATION|DECISION|DIRECTIVE):?$")
 POINT = re.compile(r"^(\d+(?:\.\d+)*)\.(?:\s+(.*))?$")
@@ -65,7 +71,7 @@ POINT_NO_DOT = re.compile(r"^(\d+(?:\.\d+)+)\s+([A-Z].*)$")
 PARAGRAPH = re.compile(r"^(\d{1,2})\.\s+\S")
 APPENDIX = re.compile(r"^Appendix ([A-Z])$")
 APPENDIX_PART = re.compile(r"^([A-Z]\.\d+(?:\.[A-Z])?)\s+(\S.*)$")
-INDEX_ENTRY = re.compile(r"^\[([A-Z]?\.?\d+)\]\s+\S")
+INDEX_ENTRY = re.compile(r"^\[([A-Z]?\.?\d+|[A-Z])\]\s+\S")
 # End of a table-of-contents entry: dot leaders and/or a page number set apart at the line end.
 LEADERS = re.compile(r"(?:(?:\s?\.){2,}\s*(\d+)?|\s{3,}(\d{1,3}))\s*$")
 TOC_START = re.compile(r"^TABLE OF CONTENTS?$")
@@ -78,7 +84,7 @@ FOOTNOTE_MARK = re.compile(r"\s*\(\d+\)$")
 # A line that ends where a reference continues on the next line.
 WRAPPED_REF = re.compile(r"(?:\b[Pp]oints?|\bArticles?|\bAppendix|\bSections?|\band|\bor|\bto|,)$")
 # Lines that open a new structural unit.
-STRUCTURAL = re.compile(r"^(?:Article \d+$|ANNEX\b|Appendix\s|\d+(?:\.\d+)*\.(?:\s|$))")
+STRUCTURAL = re.compile(r"^(?:Article \d+[a-z]?$|ANNEX\b|Appendix\s|\d+(?:\.\d+)*\.(?:\s|$))")
 
 NUM = r"\d+(?:\.\d+)+"
 SEP = r"\s*(?:,\s*(?:and\s+|or\s+)?|and\s+|or\s+|to\s+)\s*"
@@ -90,6 +96,11 @@ REF_APPENDIX = re.compile(r"\bAppendix\s+([A-Z](?:\.\d+(?:\.[A-Z])?)?)\b")
 REF_INDEX = re.compile(r"\bindex(?:es)?\s+(\[[A-Z0-9.]+\](?:" + SEP + r"\[[A-Z0-9.]+\])*)")
 REF_PARAGRAPH = re.compile(r"\bparagraphs?\s+(\d+(?:\(\w+\))*(?:" + SEP + r"\d+(?:\(\w+\))*)*)")
 ARTICLE_BEFORE = re.compile(r"Articles?\s+\d+[a-z]?(?:\(\d+\))*,\s*$")
+# "Article 3, paragraph 2, subparagraph 2 of paragraph 3, and paragraph 4 to 6": paragraphs of
+# that article, not of the article the words are in.
+CHAIN = re.compile(r"\bArticle\s+(\d+)([a-z]?)((?:\s*,\s*(?:and\s+|or\s+)?(?:sub)?paragraphs?\s+\d+"
+                   r"(?:\s*(?:,\s*(?:and\s+)?|and\s+|to\s+)\s*\d+)*(?:\s+of\s+paragraph\s+\d+)?)+)")
+CHAIN_PARAGRAPHS = re.compile(r"(?<!sub)paragraphs?\s+(\d+(?:\s*(?:,\s*(?:and\s+)?|and\s+|to\s+)\s*\d+)*)")
 # What may follow a reference before the words that say which act it is in.
 TAIL = re.compile(
     r"^(?:\s*,?\s*(?:and|or)?\s*(?:"
@@ -108,7 +119,8 @@ EXTERNAL = re.compile(
     r"(?:Commission\s+|Council\s+|European\s+Parliament\s+)?"
     r"(?:Implementing\s+|Delegated\s+)?"
     r"(?:Regulation|Directive|Decision|Treaty|EN\b|ISO\b|IEC\b|UIC\b|that\b|those\b|"
-    r"[A-Z&]{2,}\s+TSI|TSI\s+[A-Z&]{2,}|Annex\s+[IVX]+\b))")
+    r"[A-Z&]{2,}\s+TSI|TSI\s+[A-Z&]{2,}|Annex\s+[IVX]+\b|"
+    r"\[[^\]]+\]))")  # an act a draft names by a placeholder: "of [XYZ TSI]"
 
 
 @dataclass
@@ -116,6 +128,11 @@ class Article:
     no: int
     heading: str
     paragraphs: list[int] = field(default_factory=list)
+    letter: str = ""  # "a" for an article inserted as "Article 2a"
+
+    @property
+    def loc(self) -> tuple:
+        return ("article", self.no) if not self.letter else ("lettered", self.no, self.letter)
 
 
 @dataclass
@@ -141,8 +158,9 @@ class TocEntry:
 
 @dataclass
 class Ref:
-    src: tuple  # ("preamble",) | ("article", n) | ("point", [..]) | ("appendix", "A")
-    target: tuple  # ("article", n) | ("paragraph", n, k) | ("point", [..]) | ("appendix", "A") | ("index", "1")
+    src: tuple  # ("preamble",) | ("article", n) | ("lettered", n, "a") | ("point", [..]) | ("appendix", "A")
+    target: tuple  # ("article", n) | ("paragraph", n, k) | ("lettered", n, "a") | ("lparagraph", n, "a", k)
+    #                | ("point", [..]) | ("appendix", "A") | ("index", "1")
     text: str
 
 
@@ -159,6 +177,10 @@ class Extraction:
     external_refs: list[Ref] = field(default_factory=list)
     rejected: list[str] = field(default_factory=list)
     respaced: list[str] = field(default_factory=list)
+    #: With ``--drop-struck``: the struck passages left out, and the list numbers they left alone,
+    #: as (page, words).  ``None`` when struck text was not looked for.
+    deleted: list[tuple[int, str]] | None = None
+    numbers_left: list[tuple[int, str]] | None = None
 
 
 def read_text(path: Path) -> str:
@@ -177,9 +199,13 @@ def clean_lines(text: str) -> list[tuple[int, str, str]]:
     """(page, collapsed line, raw line) for every line that is not page furniture."""
     out = []
     for page, chunk in enumerate(text.split("\f"), start=1):
-        for raw in chunk.splitlines():
+        raws = chunk.splitlines()
+        filled = [i for i, raw in enumerate(raws) if raw.strip()]
+        # A bare number that ends the page is its page number (a draft's footer).
+        foot = filled[-1] if filled and PAGE_NUMBER.match(raws[filled[-1]].strip()) else None
+        for i, raw in enumerate(raws):
             line = collapse(raw)
-            if line and not any(p.match(line) for p in NOISE):
+            if line and i != foot and not any(p.match(line) for p in NOISE):
                 out.append((page, line, raw.expandtabs()))
     return out
 
@@ -191,6 +217,19 @@ def is_heading(no: list[int], heading: str) -> bool:
         letters = [c for c in heading if c.isalpha()]
         return bool(letters) and all(c.isupper() for c in letters)
     return True
+
+
+def text_point(ex: "Extraction", no: list[int], text: str, last: list[int] | None) -> bool:
+    """A numbered paragraph of the Annex ("3.2.2. Data shall be accurate,"),
+    taken as a point only where its number comes next: the first sub-point of the last point,
+    or the next sibling of the last point or of one of its parents."""
+    if len(no) < 2 or not text or last is None or no < last:
+        return False
+    nos = [p.no for p in ex.points]
+    if no in nos or no[:-1] not in nos:
+        return False
+    return no == last + [1] or (no[-1] >= 2 and no[:-1] + [no[-1] - 1] in nos
+                                and last[:len(no) - 1] + [no[-1] - 1] == last[:len(no)])
 
 
 def clean_heading(h: str) -> str:
@@ -245,9 +284,9 @@ def extract(text: str, source: str) -> Extraction:
             if m:
                 has_heading = bool(nxt) and len(nxt) <= 150 and nxt[-1] not in ".;:," \
                     and not ARTICLE.match(nxt) and not PARAGRAPH.match(nxt)
-                current_article = Article(int(m.group(1)), nxt if has_heading else "")
+                current_article = Article(int(m.group(1)), nxt if has_heading else "", letter=m.group(2))
                 ex.articles.append(current_article)
-                sections.append((("article", current_article.no), []))
+                sections.append((current_article.loc, []))
                 i += 2 if has_heading else 1
                 continue
             if ANNEX.match(line):
@@ -344,6 +383,14 @@ def extract(text: str, source: str) -> Extraction:
                 sections.append((("point", no), []))
                 i += consumed
                 continue
+            if not wrapped and consumed == 1 and text_point(ex, no, heading, last_point):
+                # "3.2.2. Data shall be accurate,": a numbered
+                # paragraph, not a heading, in its place in the numbering.
+                ex.points.append(Point(no, heading, page))
+                last_point = no
+                sections.append((("point", no), []))
+                i += 1
+                continue
             if not wrapped and (is_heading(no, heading) or len(no) > 1):
                 ex.rejected.append(line if consumed == 1 else f"{line} {heading}")
         elif POINT_NO_DOT.match(line) and is_heading([0, 0], POINT_NO_DOT.match(line).group(2)):
@@ -407,23 +454,32 @@ def add(ex: Extraction, loc: tuple, target: tuple, joined: str, m: re.Match, is_
     (ex.external_refs if is_external else ex.refs).append(ref)
 
 
+def article_target(n: int, letter: str, k: int | None) -> tuple:
+    if letter:
+        return ("lettered", n, letter) if k is None else ("lparagraph", n, letter, k)
+    return ("article", n) if k is None else ("paragraph", n, k)
+
+
 def find_refs(ex: Extraction, loc: tuple, joined: str) -> None:
     for m in REF_ARTICLE.finditer(joined):
         ext = external(joined[m.end():])
-        n = None
-        for item in re.finditer(r"(\d+[a-z]?|\((\d+)\))((?:\(\d+\))*)", m.group(1)):
-            if item.group(1).startswith("("):  # "Article 9(3) to (6)": another paragraph of n
-                if n is not None:
-                    add(ex, loc, ("paragraph", n, int(item.group(2))), joined, m, ext)
+        art: tuple[int, str] | None = None
+        for item in re.finditer(r"(?:(\d+)([a-z]?)|\((\d+)\))((?:\(\d+\))*)", m.group(1)):
+            if item.group(3):  # "Article 9(3) to (6)": another paragraph of the same article
+                if art is not None:
+                    add(ex, loc, article_target(art[0], art[1], int(item.group(3))), joined, m, ext)
                 continue
-            if not item.group(1).isdigit():  # "Article 7f": not a number in this act
-                if not ext:
-                    ex.rejected.append("reference to Article " + item.group(1))
-                n = None
-                continue
-            n = int(item.group(1))
-            paras = re.findall(r"\((\d+)\)", item.group(3))
-            add(ex, loc, ("paragraph", n, int(paras[0])) if paras else ("article", n), joined, m, ext)
+            art = (int(item.group(1)), item.group(2))
+            paras = re.findall(r"\((\d+)\)", item.group(4))
+            add(ex, loc, article_target(art[0], art[1], int(paras[0]) if paras else None), joined, m, ext)
+    chains = []
+    for m in CHAIN.finditer(joined):
+        chains.append((m.start(), m.end()))
+        ext = external(joined[m.end():])
+        n, letter = int(m.group(1)), m.group(2)
+        for pm in CHAIN_PARAGRAPHS.finditer(m.group(3)):
+            for num in re.findall(r"\d+", pm.group(1)):
+                add(ex, loc, article_target(n, letter, int(num)), joined, m, ext)
     for m in REF_POINT.finditer(joined):
         ext = external(joined[m.end():])
         for num in re.findall(NUM, m.group(1)):
@@ -437,16 +493,21 @@ def find_refs(ex: Extraction, loc: tuple, joined: str) -> None:
         ext = external(joined[m.end():])
         for label in re.findall(r"\[([A-Z0-9.]+)\]", m.group(1)):
             add(ex, loc, ("index", label), joined, m, ext)
-    if loc[0] == "article":
+    if loc[0] in ("article", "lettered"):
         for m in REF_PARAGRAPH.finditer(joined):
+            if any(a <= m.start() < b for a, b in chains):
+                continue  # "Article 4, paragraph 3, ...": read with that article above
             if ARTICLE_BEFORE.search(joined[max(0, m.start() - 30):m.start()]):
                 continue  # "Article 10, paragraphs 2 and 3, ...": part of that reference
             after = joined[m.end():]
-            of_article = re.match(r"^\s*of Article (\d+)\b", after)
-            art = int(of_article.group(1)) if of_article else loc[1]
+            of_article = re.match(r"^\s*of Article (\d+)([a-z]?)\b", after)
+            if of_article:
+                art, letter = int(of_article.group(1)), of_article.group(2)
+            else:
+                art, letter = loc[1], (loc[2] if loc[0] == "lettered" else "")
             ext = external(after[of_article.end():] if of_article else after)
             for num in re.findall(r"(?<!\()\b\d+\b(?!\))", m.group(1)):
-                add(ex, loc, ("paragraph", art, int(num)), joined, m, ext)
+                add(ex, loc, article_target(art, letter, int(num)), joined, m, ext)
 
 
 # Layout checks, with the same definitions as LeanTsiRailways.Core.Document.
@@ -454,9 +515,14 @@ def find_refs(ex: Extraction, loc: tuple, joined: str) -> None:
 def resolves(ex: Extraction, target: tuple) -> bool:
     kind = target[0]
     if kind == "article":
-        return target[1] in [a.no for a in ex.articles]
+        return any(a.no == target[1] and not a.letter for a in ex.articles)
     if kind == "paragraph":
-        return any(a.no == target[1] and target[2] in a.paragraphs for a in ex.articles)
+        return any(a.no == target[1] and not a.letter and target[2] in a.paragraphs for a in ex.articles)
+    if kind == "lettered":
+        return any(a.no == target[1] and a.letter == target[2] for a in ex.articles)
+    if kind == "lparagraph":
+        return any(a.no == target[1] and a.letter == target[2] and target[3] in a.paragraphs
+                   for a in ex.articles)
     if kind == "point":
         return target[1] in [p.no for p in ex.points]
     if kind == "appendix":
@@ -492,11 +558,14 @@ def duplicates(ex: Extraction) -> list[list[int]]:
 
 
 def articles_consecutive(ex: Extraction) -> bool:
-    return [a.no for a in ex.articles] == list(range(1, len(ex.articles) + 1))
+    """The articles without a letter are numbered 1, 2, ..., n (inserted articles, "Article 2a",
+    are left out)."""
+    nos = [a.no for a in ex.articles if not a.letter]
+    return nos == list(range(1, len(nos) + 1))
 
 
-def paragraph_gaps(ex: Extraction) -> list[int]:
-    return [a.no for a in ex.articles
+def paragraph_gaps(ex: Extraction) -> list[tuple[int, str]]:
+    return [(a.no, a.letter) for a in ex.articles
             if a.paragraphs and a.paragraphs != list(range(1, len(a.paragraphs) + 1))]
 
 
@@ -553,6 +622,10 @@ def lean_loc(loc: tuple) -> str:
         return f".article {loc[1]}"
     if kind == "paragraph":
         return f".paragraph {loc[1]} {loc[2]}"
+    if kind == "lettered":
+        return f".lettered {loc[1]} {lean_str(loc[2])}"
+    if kind == "lparagraph":
+        return f".letteredParagraph {loc[1]} {lean_str(loc[2])} {loc[3]}"
     if kind == "point":
         return f".point {lean_pno(loc[1])}"
     if kind == "index":
@@ -568,8 +641,26 @@ def lean_strs(xs: list[str]) -> str:
     return lean_list([lean_str(x) for x in xs], "    ")
 
 
+def lean_pages(xs: list[tuple[int, str]]) -> str:
+    return lean_list([f"({p}, {lean_str(t)})" for p, t in xs])
+
+
+def struck_part(ex: Extraction) -> str:
+    if ex.deleted is None:
+        return ""
+    return f"""
+/-- The passages struck through in the PDF (deletions), as (page, words): left out of the text
+    above. -/
+def deleted : List (Nat × String) := {lean_pages(ex.deleted)}
+
+/-- List numbers whose item is struck through but which are not struck themselves, as
+    (page, number): left out of the text above with their item. -/
+def numbersLeft : List (Nat × String) := {lean_pages(ex.numbers_left or [])}
+"""
+
+
 def to_lean(ex: Extraction, namespace: str, title: str) -> str:
-    arts = [f"⟨{a.no}, {lean_str(a.heading)}, {lean_pno(a.paragraphs)}⟩" for a in ex.articles]
+    arts = [f"⟨{a.no}, {lean_str(a.heading)}, {lean_pno(a.paragraphs)}, {lean_str(a.letter)}⟩" for a in ex.articles]
     pts = [f"⟨{lean_pno(p.no)}, {lean_str(p.heading)}, {p.page}⟩" for p in ex.points]
     apps = [f"⟨{lean_str(a.label)}, {lean_str(a.heading)}, {a.page}⟩" for a in ex.appendices]
     toc = [f"⟨{lean_str(e.label)}, {lean_str(e.heading)}, {e.page}⟩" for e in ex.toc]
@@ -606,13 +697,13 @@ def toc : List TocEntry := {lean_list(toc)}
 def refs : List CrossRef := {lean_list([lean_ref(r) for r in ex.refs])}
 
 def text : ActText := ⟨articles, points, appendices, indexes, toc, refs⟩
-
+{struck_part(ex)}
 /-- Articles are numbered consecutively from 1. -/
 theorem articles_consecutive : text.articlesConsecutive = {str(articles_consecutive(ex)).lower()} := by
   decide +kernel
 
 /-- Articles whose paragraphs are not numbered 1, 2, ..., n. -/
-theorem paragraph_gaps : text.paragraphGaps = {lean_list([str(n) for n in paragraph_gaps(ex)], "    ")} := by
+theorem paragraph_gaps : text.paragraphGaps = {lean_list([f"({n}, {lean_str(s)})" for n, s in paragraph_gaps(ex)], "    ")} := by
   decide +kernel
 
 /-- References inside the act whose target is not in the act. -/
@@ -677,9 +768,20 @@ def main(argv: list[str] | None = None) -> int:
                     "(default: the input file name)")
     ap.add_argument("--lean", type=Path, help="Write the Lean module here")
     ap.add_argument("--json", type=Path, help="Write the JSON report here")
+    ap.add_argument("--drop-struck", action="store_true",
+                    help="Leave out the words struck through in the PDF (a draft's deletions)")
     args = ap.parse_args(argv)
 
-    ex = extract(read_text(args.input), args.source_name or args.input.name)
+    if args.drop_struck:
+        if args.input.suffix.lower() != ".pdf":
+            ap.error("--drop-struck needs a PDF")
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import pdf_struck
+        text, deleted, left = pdf_struck.clean_layout(args.input)
+        ex = extract(text, args.source_name or args.input.name)
+        ex.deleted, ex.numbers_left = deleted, left
+    else:
+        ex = extract(read_text(args.input), args.source_name or args.input.name)
     if args.lean:
         args.lean.parent.mkdir(parents=True, exist_ok=True)
         args.lean.write_text(to_lean(ex, args.namespace, args.title), encoding="utf-8")

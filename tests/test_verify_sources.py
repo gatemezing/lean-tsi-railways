@@ -1,6 +1,7 @@
 """Tests of tools/verify_sources.py, with a synthetic text file (not a legal text)."""
 
 import hashlib
+import shutil
 import sys
 import tempfile
 import unittest
@@ -10,6 +11,9 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 
 import verify_sources as vs  # noqa: E402
+
+sys.path.insert(0, str(ROOT / "tests"))
+from pdf_fixture import make_pdf  # noqa: E402
 
 TEXT = ("SYNTHETIC. Regulations (EU) No 1/2099 and\n(EU) No 2/2099   are repealed.\n"
         "Each party shall selfassess its data, +/the deviation.\n")
@@ -30,9 +34,38 @@ class Verify(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def run_on(self, sources, require=False, occurrences=()):
-        return vs.verify({"sources": sources, "occurrences": list(occurrences)},
+    def run_on(self, sources, require=False, occurrences=(), absences=()):
+        return vs.verify({"sources": sources, "occurrences": list(occurrences), "absences": list(absences)},
                          self.dir, self.dir / "cache", require)
+
+    def test_absence_holds(self):
+        self.assertEqual(self.run_on([], absences=[source("No 3/2099")]), ([], []))
+
+    def test_absence_found_fails(self):
+        problems, _ = self.run_on([], absences=[source("No 2/2099 are repealed")])
+        self.assertEqual(len(problems), 1)
+        self.assertIn("recorded as absent but found", problems[0])
+
+    def test_absence_found_with_the_hyphen_dropped_fails(self):
+        problems, _ = self.run_on([], absences=[source("shall self-assess")])
+        self.assertEqual(len(problems), 1)
+
+    @unittest.skipUnless(shutil.which("pdftotext"), "needs pdftotext (poppler)")
+    def test_draft_quote_is_checked_without_struck_words(self):
+        make_pdf(self.dir / "draft.pdf", [[("1. Data shall be kept.", set(), set()),
+                                           ("2. Data shall be erased.", {1, 2, 3, 4}, set())]])
+        digest = hashlib.sha256((self.dir / "draft.pdf").read_bytes()).hexdigest()
+        with (self.dir / "SHA256SUMS").open("a", encoding="utf-8") as f:
+            f.write(f"{digest}  draft.pdf\n")
+        def draft(q):
+            return {**source(q, "draft.pdf"), "evidence": "draftText"}
+        self.assertEqual(self.run_on([draft("Data shall be kept.")]), ([], []))
+        problems, _ = self.run_on([draft("Data shall be erased.")])
+        self.assertEqual(len(problems), 1)
+        # The same words quoted as a printed text (not a draft) are found: they are printed.
+        self.assertEqual(self.run_on([{**source("Data shall be erased.", "draft.pdf")}]), ([], []))
+        # A deleted passage is absent from the draft's text.
+        self.assertEqual(self.run_on([], absences=[draft("Data shall be erased.")]), ([], []))
 
     def test_word_count_matches(self):
         occ = {"file": "act.txt", "word": "2099", "count": 2}

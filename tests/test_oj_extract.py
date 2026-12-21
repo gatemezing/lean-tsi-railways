@@ -156,6 +156,44 @@ class References(unittest.TestCase):
         self.assertEqual([r.target for r in ex.refs], [("point", [4, 2, 1])])
 
 
+class Amendments(unittest.TestCase):
+    """Features of amended and draft acts: inserted articles, paragraph chains, placeholders."""
+
+    def test_inserted_article_is_its_own_article(self):
+        ex = ox.extract("Article 1\nScope\n1. See Article 2a(2) and Article 3a.\nArticle 2\nX\n"
+                        "Article 2a\nReview\n1. One.\n2. Two.\nArticle 3\nY\n", "inline")
+        self.assertEqual([(a.no, a.letter, a.paragraphs) for a in ex.articles],
+                         [(1, "", [1]), (2, "", []), (2, "a", [1, 2]), (3, "", [])])
+        self.assertEqual(ex.rejected, [])
+        self.assertEqual([r.target for r in ox.dangling(ex)], [("lettered", 3, "a")])
+        self.assertTrue(ox.articles_consecutive(ex))
+
+    def test_paragraph_chain_belongs_to_the_article_it_follows(self):
+        ex = ox.extract("Article 1\nScope\n1. One.\n2. Two.\n3. Three.\n4. Four.\nArticle 2\nApplication\n"
+                        "Article 1, paragraph 2, subparagraph 2 of paragraph 3, and paragraph 4 to 5 shall apply.\n",
+                        "inline")
+        self.assertEqual([r.target for r in ex.refs], [("article", 1), ("paragraph", 1, 2), ("paragraph", 1, 3),
+                                                       ("paragraph", 1, 4), ("paragraph", 1, 5)])
+        self.assertEqual([r.target for r in ox.dangling(ex)], [("paragraph", 1, 5)])
+
+    def test_placeholder_act_name_is_another_act(self):
+        ex = ox.extract("Article 1\nScope\nArticle 12 of [ABC TSI] and point 4.4.1 of [XYZ Regulation] apply.\n", "inline")
+        self.assertEqual(ex.refs, [])
+        self.assertEqual(len(ex.external_refs), 2)
+
+    def test_one_letter_index(self):
+        ex = ox.extract("ANNEX\n1. SCOPE\nAs listed in Appendix A, index [A].\nAppendix A\nList\n"
+                        "[A] Reference document, version 1\n", "inline")
+        self.assertEqual(ex.indexes, ["A"])
+        self.assertEqual(ox.dangling(ex), [])
+
+    def test_numbered_list_item_in_sequence_is_a_point(self):
+        ex = ox.extract("ANNEX\n3. DATA\n3.1. Elements\n3.2. Rules\n3.2.1. Data shall be complete,\n"
+                        "3.2.2. Data shall be accurate,\n3.3. Quality\n", "inline")
+        self.assertEqual([p.no for p in ex.points], [[3], [3, 1], [3, 2], [3, 2, 1], [3, 3]])
+        self.assertEqual(ex.rejected, [])
+
+
 class Checks(unittest.TestCase):
     def setUp(self):
         self.ex = extract()

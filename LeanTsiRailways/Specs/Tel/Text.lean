@@ -9,7 +9,7 @@ import LeanTsiRailways.Core.Document
 
   27 articles, 138 Annex points, 26 appendices and parts,
   23 indexes of referenced documents, 164 table-of-contents entries,
-  740 references inside the act (182 references into other acts are left out).
+  743 references inside the act (193 references into other acts are left out).
   The theorems at the end state what the layout checks find.  The script computed them and Lean
   recomputes them, so the two must agree for the module to build.
 -/
@@ -19,33 +19,33 @@ namespace LeanTsiRailways.Specs.Tel.Text
 open LeanTsiRailways.Core
 
 def articles : List Article := [
-  ⟨1, "Subject matter", []⟩,
-  ⟨2, "Scope", [1, 2, 3]⟩,
-  ⟨3, "Definitions", []⟩,
-  ⟨4, "Data sharing between telematics stakeholders and rights to access data", [1, 2]⟩,
-  ⟨5, "Access to train traffic data and train composition data", [1, 2, 3, 4, 5, 6]⟩,
-  ⟨6, "Access to data for journey planning of passenger rail transport services and to tariff data", [1, 2, 3, 4, 5]⟩,
-  ⟨7, "Cybersecurity and data format", [1, 2, 3, 4]⟩,
-  ⟨8, "Common central repository and reference data", [1, 2, 3, 4]⟩,
-  ⟨9, "Governance of common reference data", [1, 2, 3, 4, 5, 6, 7, 8]⟩,
-  ⟨10, "Data quality", [1, 2, 3, 4, 5]⟩,
-  ⟨11, "Network-specific data requirements", [1, 2, 3, 4]⟩,
-  ⟨12, "Updates to referenced specifications", [1, 2, 3]⟩,
-  ⟨13, "Lead railway undertaking", [1, 2, 3, 4]⟩,
-  ⟨14, "Telematics applications for data sharing", [1, 2, 3, 4, 5, 6]⟩,
-  ⟨15, "Connection time and passenger information in stations", [1, 2, 3, 4]⟩,
-  ⟨16, "Implementation deadlines", [1, 2, 3, 4, 5]⟩,
-  ⟨17, "Implementation monitoring", [1, 2, 3, 4]⟩,
-  ⟨18, "Compliance assessment", [1, 2, 3, 4, 5, 6, 7, 8, 9]⟩,
-  ⟨19, "Innovative solutions", [1, 2, 3, 4]⟩,
-  ⟨20, "National contact point", [1, 2, 3, 4]⟩,
-  ⟨21, "Cooperation and coordination", [1, 2, 3, 4]⟩,
-  ⟨22, "ERA working party on telematics", []⟩,
-  ⟨23, "Future developments", []⟩,
-  ⟨24, "Report", [1, 2, 3]⟩,
-  ⟨25, "Repeal", [1, 2]⟩,
-  ⟨26, "Transitional measures", []⟩,
-  ⟨27, "Entry into force and application", [1, 2, 3, 4]⟩]
+  ⟨1, "Subject matter", [], ""⟩,
+  ⟨2, "Scope", [1, 2, 3], ""⟩,
+  ⟨3, "Definitions", [], ""⟩,
+  ⟨4, "Data sharing between telematics stakeholders and rights to access data", [1, 2], ""⟩,
+  ⟨5, "Access to train traffic data and train composition data", [1, 2, 3, 4, 5, 6], ""⟩,
+  ⟨6, "Access to data for journey planning of passenger rail transport services and to tariff data", [1, 2, 3, 4, 5], ""⟩,
+  ⟨7, "Cybersecurity and data format", [1, 2, 3, 4], ""⟩,
+  ⟨8, "Common central repository and reference data", [1, 2, 3, 4], ""⟩,
+  ⟨9, "Governance of common reference data", [1, 2, 3, 4, 5, 6, 7, 8], ""⟩,
+  ⟨10, "Data quality", [1, 2, 3, 4, 5], ""⟩,
+  ⟨11, "Network-specific data requirements", [1, 2, 3, 4], ""⟩,
+  ⟨12, "Updates to referenced specifications", [1, 2, 3], ""⟩,
+  ⟨13, "Lead railway undertaking", [1, 2, 3, 4], ""⟩,
+  ⟨14, "Telematics applications for data sharing", [1, 2, 3, 4, 5, 6], ""⟩,
+  ⟨15, "Connection time and passenger information in stations", [1, 2, 3, 4], ""⟩,
+  ⟨16, "Implementation deadlines", [1, 2, 3, 4, 5], ""⟩,
+  ⟨17, "Implementation monitoring", [1, 2, 3, 4], ""⟩,
+  ⟨18, "Compliance assessment", [1, 2, 3, 4, 5, 6, 7, 8, 9], ""⟩,
+  ⟨19, "Innovative solutions", [1, 2, 3, 4], ""⟩,
+  ⟨20, "National contact point", [1, 2, 3, 4], ""⟩,
+  ⟨21, "Cooperation and coordination", [1, 2, 3, 4], ""⟩,
+  ⟨22, "ERA working party on telematics", [], ""⟩,
+  ⟨23, "Future developments", [], ""⟩,
+  ⟨24, "Report", [1, 2, 3], ""⟩,
+  ⟨25, "Repeal", [1, 2], ""⟩,
+  ⟨26, "Transitional measures", [], ""⟩,
+  ⟨27, "Entry into force and application", [1, 2, 3, 4], ""⟩]
 
 def points : List Point := [
   ⟨[1], "COMMON REQUIREMENTS", 33⟩,
@@ -1126,6 +1126,9 @@ def refs : List CrossRef := [
   ⟨.appendix "D.1", .appendix "C"⟩,
   ⟨.appendix "D.1", .index "1"⟩,
   ⟨.appendix "D.2", .article 18⟩,
+  ⟨.appendix "D.2", .paragraph 18 6⟩,
+  ⟨.appendix "D.2", .paragraph 18 7⟩,
+  ⟨.appendix "D.2", .paragraph 18 8⟩,
   ⟨.appendix "D.3.A", .point [4, 2]⟩,
   ⟨.appendix "D.3.A", .appendix "C"⟩,
   ⟨.appendix "D.3.A", .index "B.17"⟩,

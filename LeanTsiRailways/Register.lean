@@ -45,6 +45,10 @@ inductive Evidence where
   /-- Stated by another page (EUR-Lex metadata, ERA, a national body, a summary) and not yet
       checked against the act. -/
   | reported
+  /-- Read in a draft that is not adopted: it binds no one and may change.  The source names
+      the file and quotes the words read; the quote is checked against the text with its
+      struck-through (deleted) words left out.  No fact of this register is read in a draft. -/
+  | draftText
   deriving DecidableEq, Repr
 
 /-- Where a fact comes from. -/

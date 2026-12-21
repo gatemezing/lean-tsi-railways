@@ -67,6 +67,7 @@ def evidenceName : Evidence → String
   | .consolidatedText => "consolidatedText"
   | .officialTitle => "officialTitle"
   | .reported => "reported"
+  | .draftText => "draftText"
 
 def sourceJ (s : Source) : J :=
   .obj [("url", .str s.url), ("evidence", .str (evidenceName s.evidence)), ("note", .str s.note),
@@ -85,6 +86,8 @@ def relatedJ (r : RelatedAct) : J :=
 def targetLabel : Target → String
   | .article n => s!"Article {n}"
   | .paragraph n k => s!"Article {n}({k})"
+  | .lettered n l => s!"Article {n}{l}"
+  | .letteredParagraph n l k => s!"Article {n}{l}({k})"
   | .point p => s!"Annex, point {p.render}"
   | .appendix a => s!"Appendix {a}"
   | .index i => s!"index [{i}]"
@@ -97,6 +100,7 @@ def datedJ (d : Specs.Tel.Dated) : J :=
 def locLabel : Loc → String
   | .preamble => "preamble"
   | .article n => s!"Article {n}"
+  | .lettered n l => s!"Article {n}{l}"
   | .point p => s!"Annex, point {p.render}"
   | .appendix a => s!"Appendix {a}"
 

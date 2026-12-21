@@ -10,7 +10,14 @@ that names a file in ``sources/`` and quotes words from it:
   ``pdftotext`` drops a hyphen that ends a line ("self-" / "assess" becomes "selfassess"), and a
   quote gives the word as printed;
 * for each word counted (``occurrences``), the file's text must contain it exactly as many times
-  as recorded.
+  as recorded;
+* each absence (``absences``: a source whose words a reader found missing from the file, such as
+  a passage of a draft that the version in force does not have) must not occur in the file's
+  text, in either form.
+
+A source with the evidence ``draftText`` quotes a draft: its words are looked for in the text
+without the words struck through in the PDF (``tools/pdf_struck.py``), so a quote cannot pass on
+words the draft deletes.
 
 The text of a PDF is read with ``pdftotext`` (poppler) in its default mode, and cached under
 ``build/text/``.  The files are not committed (see ``sources/README.md``): a source whose file is
@@ -69,14 +76,49 @@ def text_of(path: Path, cache: Path) -> str:
     return collapse(cached.read_text(encoding="utf-8"))
 
 
+def live_text_of(path: Path, cache: Path) -> str:
+    """The text of a draft without its struck-through words, whitespace collapsed."""
+    cache.mkdir(parents=True, exist_ok=True)
+    cached = cache / (path.stem + ".live.txt")
+    if not cached.exists() or cached.stat().st_mtime < path.stat().st_mtime:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import pdf_struck
+        cached.write_text(pdf_struck.clean_layout(path)[0], encoding="utf-8")
+    return collapse(cached.read_text(encoding="utf-8"))
+
+
 def verify(data: dict, sources_dir: Path, cache: Path, require: bool) -> tuple[list[str], list[str]]:
     """Return (problems, notes)."""
     sums = read_sums(sources_dir / "SHA256SUMS")
     problems: list[str] = []
     notes: list[str] = []
-    texts: dict[str, str] = {}
-    unhyphened: dict[str, str] = {}
+    texts: dict[tuple[str, bool], str] = {}
+    unhyphened: dict[tuple[str, bool], str] = {}
     checked_files: set[str] = set()
+
+    def found(src: dict, where: str) -> bool | None:
+        """Whether the quoted words occur in the file's text; None if the file is absent."""
+        name, quote = src["file"], src["quote"]
+        path = sources_dir / name
+        if not path.exists():
+            (problems if require else notes).append(f"{where}: file absent, not verified here")
+            return None
+        if name not in checked_files:
+            checked_files.add(name)
+            if name not in sums:
+                problems.append(f"{name}: no checksum in SHA256SUMS")
+            elif sha256(path) != sums[name]:
+                problems.append(f"{name}: SHA-256 differs from SHA256SUMS")
+        live = src.get("evidence") == "draftText" and path.suffix.lower() == ".pdf"
+        key = (name, live)
+        if key not in texts:
+            texts[key] = live_text_of(path, cache) if live else text_of(path, cache)
+        if collapse(quote) in texts[key]:
+            return True
+        if key not in unhyphened:
+            unhyphened[key] = unhyphen(texts[key])
+        return unhyphen(collapse(quote)) in unhyphened[key]
+
     for src in data.get("sources", []):
         name, quote = src.get("file", ""), src.get("quote", "")
         if not name:
@@ -85,24 +127,16 @@ def verify(data: dict, sources_dir: Path, cache: Path, require: bool) -> tuple[l
         if not quote:
             problems.append(f"{where}: names a file but quotes nothing")
             continue
-        path = sources_dir / name
-        if not path.exists():
-            (problems if require else notes).append(f"{where}: file absent, not verified here")
-            continue
-        if name not in checked_files:
-            checked_files.add(name)
-            if name not in sums:
-                problems.append(f"{name}: no checksum in SHA256SUMS")
-            elif sha256(path) != sums[name]:
-                problems.append(f"{name}: SHA-256 differs from SHA256SUMS")
-        if name not in texts:
-            texts[name] = text_of(path, cache)
-        if collapse(quote) in texts[name]:
-            continue
-        if name not in unhyphened:
-            unhyphened[name] = unhyphen(texts[name])
-        if unhyphen(collapse(quote)) not in unhyphened[name]:
+        if found(src, where) is False:
             problems.append(f"{where}: quote not found: {quote[:100]!r}")
+    for src in data.get("absences", []):
+        name, quote = src.get("file", ""), src.get("quote", "")
+        where = f"{name} ({src.get('note', '')})"
+        if not name or not quote:
+            problems.append(f"{where}: an absence names no file or no words")
+            continue
+        if found(src, where):
+            problems.append(f"{where}: recorded as absent but found: {quote[:100]!r}")
     for occ in data.get("occurrences", []):
         name, word, count = occ.get("file", ""), occ.get("word", ""), occ.get("count")
         path = sources_dir / name
@@ -112,11 +146,12 @@ def verify(data: dict, sources_dir: Path, cache: Path, require: bool) -> tuple[l
         if not path.exists():
             (problems if require else notes).append(f"{name} (count of {word!r}): file absent, not verified here")
             continue
-        if name not in texts:
-            texts[name] = text_of(path, cache)
-        found = texts[name].count(collapse(word))
-        if found != count:
-            problems.append(f"{name}: {word!r} occurs {found} times, recorded {count}")
+        key = (name, False)
+        if key not in texts:
+            texts[key] = text_of(path, cache)
+        n = texts[key].count(collapse(word))
+        if n != count:
+            problems.append(f"{name}: {word!r} occurs {n} times, recorded {count}")
     return problems, notes
 
 
@@ -131,11 +166,13 @@ def main(argv: list[str] | None = None) -> int:
     data = json.loads(args.data.read_text(encoding="utf-8"))
     problems, notes = verify(data, args.sources, args.cache, args.require)
     quoted = [s for s in data.get("sources", []) if s.get("file")]
+    absences = data.get("absences", [])
     absent = len({n.split(" (")[0] for n in notes})
     for p in problems:
         print("FAIL", p, file=sys.stderr)
-    print(f"{len(quoted)} quotes from {len({s['file'] for s in quoted})} files: "
-          f"{len(problems)} problems, {absent} files absent (not verified here)", file=sys.stderr)
+    print(f"{len(quoted)} quotes from {len({s['file'] for s in quoted})} files"
+          + (f", {len(absences)} absences" if absences else "")
+          + f": {len(problems)} problems, {absent} files absent (not verified here)", file=sys.stderr)
     return 1 if problems else 0
 
 
