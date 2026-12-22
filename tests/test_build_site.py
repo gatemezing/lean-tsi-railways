@@ -255,6 +255,43 @@ class Helpers(unittest.TestCase):
         self.assertIn('href="coverage/ccs.html"', bs.build_ccs_section(ccs, {"32099R0002": "ccs"}))
         self.assertEqual(bs.build_ccs_section(None), "")
 
+    def test_rinf_section(self):
+        act = {"short": "(EU) 2099/3", "url": "https://example.org/act3"}
+        thm = "LeanTsiRailways.Related.Rinf.obs_x"
+        rinf = {"act": act, "adopted": "2099-01-01", "published": "2099-01-10", "entryIntoForce": "2099-01-30",
+                "appliesFrom": "2099-01-30", "consolidated": "2099-05-01", "m1Published": "2099-04-11",
+                "provisions": [{"place": "Article 2(3)", "kind": "obligation", "bearers": ["Agency"],
+                                "deadline": "2099-06-16", "origin": "2099/3", "quote": "shall <act> & more"},
+                               {"place": "Article 1(1)", "kind": "rule", "bearers": [], "deadline": None,
+                                "origin": "2099/3", "quote": "rule"}],
+                "layout": {"articles": 3, "points": 4, "appendices": 1, "indexes": 2, "references": 5, "dangling": 0},
+                "table1": {"rows": 9, "parameters": 7, "outOfOrder": [{"row": "1.1.2", "before": "1.1.1"}],
+                           "orphans": ["1.1.3.1"], "leavesWithoutDeadline": ["1.1.4"],
+                           "citedIndexes": ["A-1 [B]"], "unresolvedIndexes": 0, "ccsCited": ["point 6.1"]},
+                "appendixA": {"entries": 2, "pointsMissing": [{"entry": "C.8", "point": "1.1.9"}],
+                              "ccsIndexes": [{"entry": "D", "index": "77", "reference": "SYN-77", "version": "5.1"},
+                                             {"entry": "E", "index": "99", "reference": None, "version": None}],
+                              "ccsMismatches": 1},
+                "observations": [{"theorem": thm, "statement": "An <observation>"}]}
+        thms = {thm: {"file": "LeanTsiRailways/Related/Rinf.lean", "line": 7, "doc": ""}}
+        html = bs.build_rinf_section(rinf, thms)
+        self.assertIn("16 June 2099", html)
+        self.assertIn("shall &lt;act&gt; &amp; more", html)
+        self.assertIn("1.1.2 before 1.1.1", html)
+        self.assertIn("[C.8] cites 1.1.9", html)
+        self.assertIn("<td>no row</td>", html)
+        self.assertIn("An &lt;observation&gt;", html)
+        self.assertIn('href="lean/LeanTsiRailways/Related/Rinf.lean.html#L7"', html)
+        checker = Balanced()
+        checker.feed(html)
+        self.assertEqual(checker.errors, [])
+        self.assertNotIn("coverage/", html)
+        act["celex"] = "32099R0003"
+        self.assertIn('href="coverage/rinf.html"', bs.build_rinf_section(rinf, thms, {"32099R0003": "rinf"}))
+        self.assertEqual(bs.build_rinf_section(None, thms), "")
+        with self.assertRaises(SystemExit):
+            bs.build_rinf_section(rinf, {})
+
     def test_fmt_date(self):
         self.assertEqual(bs.fmt_date("2026-02-06"), "6 February 2026")
         self.assertEqual(bs.fmt_date(None), "date not recorded")

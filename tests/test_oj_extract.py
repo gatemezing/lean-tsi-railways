@@ -302,5 +302,69 @@ class ReplacedAnnex(unittest.TestCase):
             ox.main([str(REPLACED), "--replaced-annex", "I", "--drop-struck", "--namespace", "X"])
 
 
+
+CONSOLIDATED = ROOT / "tests" / "fixtures" / "synthetic_consolidated.txt"
+
+
+class Consolidated(unittest.TestCase):
+    """--consolidated and --omit-table: a consolidated version on EUR-Lex, read on a synthetic fixture."""
+
+    def setUp(self):
+        self.text = CONSOLIDATED.read_text(encoding="utf-8")
+        self.clean = ox.consolidated(self.text)
+        self.ex = ox.extract(self.clean, "fixture", omit_table="Table 1")
+
+    def test_cover_headers_and_marks_removed(self):
+        self.assertEqual(self.clean.count("\f"), self.text.count("\f"))  # pages kept
+        self.assertNotIn("no legal effect", self.clean)  # the cover page, before the first ▼B
+        self.assertNotIn("02099R0001 — EN", self.clean)
+        self.assertNotIn("▼", self.clean)
+        self.assertNotIn("►", self.clean)
+        self.assertNotIn("◄", self.clean)
+        # The words a mark surrounds stay where they were, so that table columns keep their place.
+        raw = next(l for l in self.text.split("\n") if "register keeper" in l)
+        line = next(l for l in self.clean.split("\n") if "register keeper" in l)
+        self.assertEqual(line.index("shall keep"), raw.index("shall keep"))
+
+    def test_not_a_consolidated_version(self):
+        with self.assertRaises(ValueError):
+            ox.consolidated(FIXTURE.read_text(encoding="utf-8"))
+
+    def test_articles_with_an_inserted_one(self):
+        self.assertEqual([(a.no, a.letter, a.heading, a.paragraphs) for a in self.ex.articles], [
+            (1, "", "Subject matter", [1, 2]), (2, "", "Keepers", []), (2, "a", "Vocabulary", []),
+            (3, "", "Entry into force", [])])
+
+    def test_table_left_out(self):
+        # Rows of Table 1 ("1.1.0.0.0.1", "1.2") are not points; the point after the table is.
+        self.assertEqual([p.no for p in self.ex.points], [[1], [2], [2, 1], [3]])
+        self.assertGreater(self.ex.omitted, 0)
+        # Read as text, the cells' references would be taken for references of point 2.1.
+        whole = ox.extract(self.clean, "fixture")
+        self.assertEqual(whole.omitted, 0)
+        self.assertIn((("point", [2, 1]), ("index", "C")), [(r.src, r.target) for r in whole.refs])
+        self.assertNotIn((("point", [2, 1]), ("index", "C")), [(r.src, r.target) for r in self.ex.refs])
+
+    def test_appendix_parts_and_indexes(self):
+        self.assertEqual([a.label for a in self.ex.appendices], ["A", "A-1", "A-2"])
+        self.assertEqual(self.ex.indexes, ["A", "B", "B.1", "C", "1", "1.1"])
+
+    def test_references(self):
+        self.assertEqual([(r.src, r.target) for r in self.ex.refs], [
+            (("article", 1), ("article", 2)), (("article", 2), ("article", 1)),
+            (("lettered", 2, "a"), ("appendix", "A-1")), (("lettered", 2, "a"), ("index", "A")),
+            (("point", [2, 1]), ("appendix", "A-1")), (("point", [2, 1]), ("index", "B")),
+            (("point", [3]), ("point", [2, 1]))])
+        # "TSI CCS point 9.9.9" and "TSI CCS, Appendix A, index [4]" are points of another act.
+        ext = [(r.src, r.target) for r in self.ex.external_refs]
+        self.assertIn((("point", [1]), ("point", [9, 9, 9])), ext)
+        self.assertIn((("appendix", "A-1"), ("index", "4")), ext)
+        self.assertEqual(ox.dangling(self.ex), [])
+
+    def test_cli_refuses_consolidated_with_drop_struck(self):
+        with self.assertRaises(SystemExit):
+            ox.main([str(CONSOLIDATED), "--consolidated", "--drop-struck", "--namespace", "X"])
+
+
 if __name__ == "__main__":
     unittest.main()

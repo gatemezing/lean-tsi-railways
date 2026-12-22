@@ -7,3 +7,4 @@ import LeanTsiRailwaysTests.Articles
 import LeanTsiRailwaysTests.Annex
 import LeanTsiRailwaysTests.Ope
 import LeanTsiRailwaysTests.Ccs
+import LeanTsiRailwaysTests.Rinf

@@ -1,0 +1,83 @@
+                                                            02099R0001 — EN — 01.01.2100 — 001.001 — 1
+
+SYNTHETIC TEST FIXTURE. This is not a legal text. It imitates the layout of a consolidated version
+so that tools/oj_extract.py and tools/rinf_parameters.py can be tested.
+This text is meant purely as a documentation tool and has no legal effect.
+
+►B                       COMMISSION IMPLEMENTING REGULATION (EU) 2099/1
+                                      of 1 January 2099
+                           on a synthetic register (not a legal text)
+
+Amended by:
+►M1        Commission Implementing Regulation (EU) 2099/9 of 1 June 2099           L 1     1     2.6.2099
+                                                            02099R0001 — EN — 01.01.2100 — 001.001 — 2
+▼B
+                         COMMISSION IMPLEMENTING REGULATION (EU) 2099/1
+                                      of 1 January 2099
+
+                                          Article 1
+                                        Subject matter
+1.   The register shall be kept as set out in the Annex to this Regulation.
+2.   Each ►M1 register keeper ◄ shall keep it updated in accordance with Article 2.
+▼M1
+                                          Article 2
+                                           Keepers
+The keepers shall submit the data in accordance with Article 1.
+                                          Article 2a
+                                          Vocabulary
+‘Vocabulary’ means the document referenced in Appendix A-1, index [A].
+▼B
+                                          Article 3
+                                       Entry into force
+This Regulation shall enter into force on the 20th day following that of its publication.
+                                                            02099R0001 — EN — 01.01.2100 — 001.001 — 3
+▼B
+                                            ANNEX
+1.   SCOPE
+The register holds data on synthetic lines, as TSI CCS point 9.9.9 and Chapter 7, 7.5.1.91.1 say.
+2.   ITEMS
+2.1. Table
+Items are listed in Table 1 and in Appendix A-1, index [B].
+▼M1
+                                                            Table 1
+                                                  Items for the register of infrastructure (RINF)
+             Number                        Title                                                 Definition                                            Deadline to provide the parameter
+      1               MEMBER STATE
+      1.1             SECTION OF LINE
+      1.1.0.0.0       Generic information
+      1.1.0.0.0.1     Line code                                       Unique code of the line, as referenced in                         16 January 2020
+                                                                      Appendix A-1, index [B] and index [C].
+      1.1.1           Signals
+      1.1.1.2         Signal type                                     Type of signal. See TSI CCS point 6.1.1.2 and                     12 months after publication of Artcile 7 Guide
+                                                                      Appendix G, and Article 13 of TSI CCS.
+      1.1.1.1         Signal name                                     Name of the signal.                                               1 January 2021
+      1.1.1.3.1       Orphan row                                      A row without its group.
+                                                            02099R0001 — EN — 01.01.2100 — 001.001 — 4
+▼M1
+             Number                        Title                                                 Definition                                            Deadline to provide the parameter
+      1.2             OPERATIONAL POINT
+      1.2.1           Name                                            Name of the point, see Appendix A-2, index [1].                   16 January 2020
+▼B
+3.   OVERVIEW
+The application follows point 2.1.
+
+▼M1
+                                                              Appendix A
+                                    Technical specifications referenced in this Regulation
+      A-1 Technical documents (available on ERA website)
+                                                                                                   Mandatory technical
+              Index                Characteristics to be assessed               RINF point
+                                                                                                    document point
+      [A]             Synthetic Vocabulary
+                      SYN/TD/Vocabulary version 1.0.0
+      [B]             Synthetic codification
+      [B.1]           Codification of lines                                 Table 1,         2.1
+                                                                            1.1.0.0.0.1
+                                                                            1.1.9.9
+      [C]             SYN-026
+                      Synthetic Requirements Specification
+                      TSI CCS, Appendix A, index [4]
+      A-2 Standards
+      [1]             EN 00000 Synthetic standard
+      [1.1]           Umax2                                                 Table 1,         Relevant point(s)
+                                                                            1.1.0.0.0.1

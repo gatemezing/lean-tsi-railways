@@ -8,4 +8,5 @@ import LeanTsiRailways.Specs.Tel.DataPresentation
 import LeanTsiRailways.Specs.Tel.Annex
 import LeanTsiRailways.Specs.Ope
 import LeanTsiRailways.Specs.Ccs
+import LeanTsiRailways.Related.Rinf
 import LeanTsiRailways.Export

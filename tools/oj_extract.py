@@ -70,8 +70,8 @@ POINT = re.compile(r"^(\d+(?:\.\d+)*)\.(?:\s+(.*))?$")
 POINT_NO_DOT = re.compile(r"^(\d+(?:\.\d+)+)\s+([A-Z].*)$")
 PARAGRAPH = re.compile(r"^(\d{1,2})\.\s+\S")
 APPENDIX = re.compile(r"^Appendix ([A-Z])$")
-APPENDIX_PART = re.compile(r"^([A-Z]\.\d+(?:\.[A-Z])?)\s+(\S.*)$")
-INDEX_ENTRY = re.compile(r"^\[([A-Z]?\.?\d+|[A-Z])\]\s+\S")
+APPENDIX_PART = re.compile(r"^([A-Z][.-]\d+(?:\.[A-Z])?)\s+(\S.*)$")
+INDEX_ENTRY = re.compile(r"^\[([A-Z]?\.?\d+(?:\.\d+)*|[A-Z])\]\s+\S")
 # End of a table-of-contents entry: dot leaders and/or a page number set apart at the line end.
 LEADERS = re.compile(r"(?:(?:\s?\.){2,}\s*(\d+)?|\s{3,}(\d{1,3}))\s*$")
 TOC_START = re.compile(r"^(?:TABLE OF CONTENTS?|Table of contents)$")
@@ -89,6 +89,17 @@ TOC_APPENDIX_BARE = re.compile(r"^Appendix ([A-Z])(?:\s+(.*))?$")
 INDEX_POINT = re.compile(r"(?:\bIndex\s+\d+[a-z]?\s*,?\s*\(?|(?<![\d.])\d{1,3}[a-z]?\s+\()\s*points?\s+("
                          r"\d+(?:\.\d+)+(?:\s*(?:,|and|or)\s*(?:points?\s+)?\d+(?:\.\d+)+)*)")
 
+# A reference that follows the name of another TSI ("TSI CCS, Appendix A, index [4]", "TSI CCS
+# point 6.1.1.2") or the chapter of another document ("Chapter 7, Section 7.5.1.79").
+PRECEDING_EXTERNAL = re.compile(r"(?:\bTSI [A-Z][\w&]*,?\s*(?:Appendix [A-Z],\s*)?|\bChapter \d+,\s*)$")
+
+# A consolidated version (CELEX 0yyyyXnnnn-date): its running header, the lines that open a
+# passage with the act that wrote it ("▼B", "▼M1"), the marks around words an amending act put in
+# ("►M1 infrastructure manager ◄") and the line that stands for deleted words.
+CONSOLIDATED_HEADER = re.compile(r"\s*0\d{4}[A-Z]\d{4} — [A-Z]{2} — \d\d\.\d\d\.\d{4}(?: — \d{3}\.\d{3} — \d+)?.*$")
+CONSOLIDATED_MARKER_LINE = re.compile(r"^(?:▼[A-Z]+\d*|_{3,})$")
+CONSOLIDATED_INLINE = re.compile(r"►[A-Z]+\d*\s?|\s?◄")
+
 # Table header of a column that cites another TSI, as in Appendix A: "Reference in the OPE TSI".
 OTHER_TSI_COLUMN = re.compile(r"Reference in the (?!Telematics\b)[A-Z][\w&]* TSI")
 FOOTNOTE_MARK = re.compile(r"\s*\(\d+\)$")
@@ -103,7 +114,7 @@ REF_ARTICLE = re.compile(r"\bArticles?\s+(\d+[a-z]?(?:\(\d+\))*(?:\([a-z]+\))*"
                          r"(?:" + SEP + r"(?:\d+[a-z]?|\(\d+\))(?:\(\d+\))*(?:\([a-z]+\))*)*)")
 REF_POINT = re.compile(r"\b[Pp]oints?\s+(" + NUM + r"(?:\(\w+\))*(?:" + SEP + NUM + r"(?:\(\w+\))*)*)")
 REF_SECTION = re.compile(r"\bSections?\s+(\d+(?:\.\d+)*)\b")
-REF_APPENDIX = re.compile(r"\bAppendix\s+([A-Z](?:\.\d+(?:\.[A-Z])?)?)\b")
+REF_APPENDIX = re.compile(r"\bAppendix\s+([A-Z](?:[.-]\d+(?:\.[A-Z])?)?)\b")
 REF_INDEX = re.compile(r"\bindex(?:es)?\s+(\[[A-Z0-9.]+\](?:" + SEP + r"\[[A-Z0-9.]+\])*)")
 REF_PARAGRAPH = re.compile(r"\bparagraphs?\s+(\d+(?:\(\w+\))*(?:" + SEP + r"\d+(?:\(\w+\))*)*)")
 ARTICLE_BEFORE = re.compile(r"Articles?\s+\d+[a-z]?(?:\(\d+\))*,\s*$")
@@ -192,6 +203,8 @@ class Extraction:
     #: as (page, words).  ``None`` when struck text was not looked for.
     deleted: list[tuple[int, str]] | None = None
     numbers_left: list[tuple[int, str]] | None = None
+    #: With ``--omit-table``: the number of lines of the table left out.
+    omitted: int = 0
 
 
 def read_text(path: Path) -> str:
@@ -267,6 +280,28 @@ def parse_toc_entry(text: str, page: int | None, replaced: bool = False) -> TocE
     return None
 
 
+def consolidated(text: str) -> str:
+    """A consolidated version without its cover page (everything before the first "▼B"), its
+    running headers and its marks; marks within a line become spaces, so that the columns of a
+    table keep their place.  Pages are kept."""
+    out, started = [], False
+    for chunk in text.split("\f"):
+        kept = []
+        for raw in chunk.split("\n"):
+            raw = CONSOLIDATED_HEADER.sub("", raw)
+            line = collapse(raw)
+            if line == "▼B":
+                started = True
+            if not started or CONSOLIDATED_MARKER_LINE.match(line):
+                kept.append("")
+                continue
+            kept.append(CONSOLIDATED_INLINE.sub(lambda m: " " * len(m.group(0)), raw))
+        out.append("\n".join(kept))
+    if not started:
+        raise ValueError("no ▼B in the text: not a consolidated version")
+    return "\f".join(out)
+
+
 def replaced_annex(text: str, label: str) -> str:
     """The text of the Annex `label` that an amending act puts in place: from its line
     "‘ANNEX I" to the next Annex of the amending act ("ANNEX II") or the end.  Every other line
@@ -289,10 +324,12 @@ def replaced_annex(text: str, label: str) -> str:
     return "\f".join(out)
 
 
-def extract(text: str, source: str, replaced: bool = False) -> Extraction:
+def extract(text: str, source: str, replaced: bool = False, omit_table: str | None = None) -> Extraction:
     """`replaced`: `text` is an Annex that an amending act puts in place (`replaced_annex`): it
     has no articles, its references to articles are to the act it amends, and it heads its
-    appendices and parts as the CCS TSI does."""
+    appendices and parts as the CCS TSI does.  `omit_table`: the caption of a table of the
+    Annex ("Table 1") left out of the layout, from the caption to the next numbered point: a tool
+    of its own reads it by column (`tools/rinf_parameters.py`)."""
     ex = Extraction(source=source, sha256=hashlib.sha256(text.encode("utf-8")).hexdigest())
     lines = clean_lines(text)
     has_preamble_end = any(ADOPTED.match(line) for _, line, _ in lines)
@@ -305,10 +342,19 @@ def extract(text: str, source: str, replaced: bool = False) -> Extraction:
     std_col: int | None = None
     other_col: int | None = None
     tel_col: int | None = None
+    omitting, omitted = False, omit_table is None
     i = 0
     while i < len(lines):
         page, line, raw = lines[i]
         nxt = lines[i + 1][1] if i + 1 < len(lines) else ""
+        if not omitted and state == "annex" and line == omit_table:
+            omitting = omitted = True  # the caption of the table left out; once only
+        if omitting:
+            if not POINT.match(line):
+                ex.omitted += 1
+                i += 1
+                continue
+            omitting = False  # the next numbered point ends the table
 
         if state == "preamble":
             if ADOPTED.match(line):
@@ -393,7 +439,8 @@ def extract(text: str, source: str, replaced: bool = False) -> Extraction:
                 m = REPLACED_APPENDIX_PART.match(line)
                 if m and not m.group(1).startswith(current_appendix):
                     m = None
-            if m and m.group(1).startswith(current_appendix + "." if not replaced else current_appendix) \
+            if m and (m.group(1).startswith(current_appendix) if replaced
+                      else m.group(1)[:2] in (current_appendix + ".", current_appendix + "-")) \
                     and len(m.group(2)) <= 150 and m.group(1) not in [a.label for a in ex.appendices]:
                 ex.appendices.append(Appendix(m.group(1), clean_heading(m.group(2)), page))
                 sections.append((("appendix", m.group(1)), []))
@@ -509,6 +556,7 @@ def external(after: str) -> bool:
 
 def add(ex: Extraction, loc: tuple, target: tuple, joined: str, m: re.Match, is_external: bool) -> None:
     ref = Ref(loc, target, joined[max(0, m.start() - 40): m.end() + 60])
+    is_external = is_external or PRECEDING_EXTERNAL.search(joined[max(0, m.start() - 40): m.start()]) is not None
     (ex.external_refs if is_external else ex.refs).append(ref)
 
 
@@ -837,9 +885,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--replaced-annex", metavar="LABEL",
                     help="Read only the Annex LABEL (I, II, ...) that an amending act puts in place "
                          "of the Annex of the act it amends")
+    ap.add_argument("--consolidated", action="store_true",
+                    help="The text is a consolidated version: leave out its cover page, running "
+                         "headers and the marks of the acts that wrote each passage")
+    ap.add_argument("--omit-table", metavar="CAPTION",
+                    help="Leave out of the layout the table of the Annex with this caption "
+                         "(\"Table 1\"), from the caption to the next numbered point")
     args = ap.parse_args(argv)
-    if args.replaced_annex and args.drop_struck:
-        ap.error("--replaced-annex and --drop-struck cannot be combined")
+    if sum(map(bool, (args.replaced_annex, args.drop_struck, args.consolidated))) > 1:
+        ap.error("--replaced-annex, --drop-struck and --consolidated cannot be combined")
 
     if args.drop_struck:
         if args.input.suffix.lower() != ".pdf":
@@ -847,13 +901,15 @@ def main(argv: list[str] | None = None) -> int:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import pdf_struck
         text, deleted, left = pdf_struck.clean_layout(args.input)
-        ex = extract(text, args.source_name or args.input.name)
+        ex = extract(text, args.source_name or args.input.name, omit_table=args.omit_table)
         ex.deleted, ex.numbers_left = deleted, left
     elif args.replaced_annex:
         text = replaced_annex(read_text(args.input), args.replaced_annex)
-        ex = extract(text, args.source_name or args.input.name, replaced=True)
+        ex = extract(text, args.source_name or args.input.name, replaced=True, omit_table=args.omit_table)
     else:
-        ex = extract(read_text(args.input), args.source_name or args.input.name)
+        text = read_text(args.input)
+        ex = extract(consolidated(text) if args.consolidated else text,
+                     args.source_name or args.input.name, omit_table=args.omit_table)
     if args.lean:
         args.lean.parent.mkdir(parents=True, exist_ok=True)
         args.lean.write_text(to_lean(ex, args.namespace, args.title), encoding="utf-8")

@@ -45,10 +45,15 @@ fi
 
 rinf_pdf=sources/CELEX_02019R0777-20230928_EN_TXT.pdf
 if [ -f "$rinf_pdf" ]; then
-  echo "== RINF: the committed parameter numbers are what the tool makes of the text now"
+  echo "== RINF: the committed layout and tables are what the tools make of the text now"
   python3 tools/rinf_parameters.py "$rinf_pdf" --namespace LeanTsiRailways.Related.RinfParameters \
     --lean build/RinfParameters.lean 2>/dev/null
   diff -q build/RinfParameters.lean LeanTsiRailways/Related/RinfParameters.lean
+  python3 tools/oj_extract.py "$rinf_pdf" --consolidated --omit-table "Table 1" \
+    --namespace LeanTsiRailways.Related.Rinf.Text \
+    --title "RINF Regulation (Implementing Regulation (EU) 2019/777, consolidated version of 28 September 2023)" \
+    --lean build/Rinf-Text.lean 2>/dev/null
+  diff -q build/Rinf-Text.lean LeanTsiRailways/Related/Rinf/Text.lean
 fi
 
 ccs_pdf=sources/OJ_L_202600693_EN_TXT.pdf

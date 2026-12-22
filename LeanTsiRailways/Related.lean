@@ -13,6 +13,8 @@ import LeanTsiRailways.Register
   sources cites it with its form: `Regulation (EU) No 913/2010 of the European Parliament and of
   the Council` is (recital 5 of the capacity regulation); 2021/1153 and 1315/2013, named in the
   heading of the TEN-T regulation, are not, so they are left out.
+
+  The RINF Regulation itself is translated in `LeanTsiRailways.Related.Rinf`.
 -/
 
 namespace LeanTsiRailways.Related

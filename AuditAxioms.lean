@@ -50,3 +50,4 @@ elab "#audit_axioms " ns:ident : command => do
 #audit_axioms LeanTsiRailwaysTests.Ope
 #audit_axioms LeanTsiRailways.Specs.Ccs
 #audit_axioms LeanTsiRailwaysTests.Ccs
+#audit_axioms LeanTsiRailwaysTests.Rinf

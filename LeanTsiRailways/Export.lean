@@ -5,13 +5,15 @@ import LeanTsiRailways.Specs.Tel.DataPresentation
 import LeanTsiRailways.Specs.Tel.Annex
 import LeanTsiRailways.Specs.Ope
 import LeanTsiRailways.Specs.Ccs
+import LeanTsiRailways.Related.Rinf
 
 /-!
   # Export for the web site
 
   `LeanTsiRailways.Export`: the register, the related acts, the dates and layout of the TEL TSI,
   the instructions of the 2023 amendment of the OPE TSI, the 2026 amendment of the CCS TSI and the
-  Annexes it puts in place, the results of the checks, and every source with the words it quotes,
+  Annexes it puts in place, the RINF Regulation in its consolidated version, the results of the
+  checks, and every source with the words it quotes,
   as JSON.  Printed by `lake exe tsi-export`, read by
   `tools/build_site.py` (the site) and `tools/verify_sources.py` (which checks each quote against
   its file).  Both therefore use the very data the theorems are about, not a copy of it.
@@ -283,11 +285,88 @@ def ccsJ : J :=
           ("indexCitationsUnresolved",
             .num (Specs.Ccs.indexCitationsUnresolved Specs.Ccs.Tables.indexCitations a2).length)])]
 
+def rinfKindName : Related.Rinf.Kind → String
+  | .obligation => "obligation"
+  | .permission => "permission"
+  | .right => "right"
+  | .definition => "definition"
+  | .rule => "rule"
+
+def rinfBearerName : Related.Rinf.Bearer → String
+  | .agency => "Agency"
+  | .memberStates => "Member States"
+  | .infrastructureManagers => "infrastructure managers"
+  | .nationalRegistrationEntities => "national registration entities"
+
+def rinfOriginName : Related.Rinf.Origin → String
+  | .original => "2019/777"
+  | .m1 => "2023/1694"
+  | .originalWithM1Words => "2019/777, words replaced by 2023/1694"
+
+def pnoJ (n : List Nat) : J := .str (PointNo.render n)
+
+/-- The observations of `Related.Rinf`, by the theorem that states each one. -/
+def rinfObservations : List (String × String) :=
+  [ ("article5_cited_for_data",
+      "Article 2(5) and points 3.3.3 and 4.4 cite Article 5 (national registration entity) for submitting or updating data, which Article 4 governs"),
+    ("route_book_reference",
+      "Point 2.1(h) cites Article 6(2) for the Route Book; Article 6(2) of this act does not mention it"),
+    ("table1_order", "Row 1.1.1.3.7.1.1 is printed under group 1.1.1.3.4"),
+    ("table1_groups", "Fourteen rows are printed without the row of their group; groups 1.1.1.3.7 and 1.1.1.3.12 have neither members nor a deadline"),
+    ("table1_march_2019", "Two rows set 16 March 2019, before the act's adoption, without naming Implementing Decision 2014/880/EU"),
+    ("table1_wording", "“Artcile” twice, “adoption” of the Article 7 Guide for its publication twice, “realased” in Appendix A-1"),
+    ("c8_cites_missing_parameter", "Appendix A-1 [C.8] cites parameter 1.1.1.3.3.13, which Table 1 does not have; “Radio Network ID” is 1.1.1.3.3.12"),
+    ("d_version_differs", "Appendix A-1 [D] names version 5.0 of ERA/ERTMS/033281; the CCS TSI as amended in 2026 has 5.1"),
+    ("ontology_and_vocabulary", "The TEL TSI defines the “ERA Ontology” and this act the “ERA Vocabulary”, on the same legal basis; neither uses the other's name"),
+    ("ccs_cites_title_without_implementing", "The CCS TSI cites this act's title as “repealing Decision 2014/880/EU”; the heading reads “Implementing Decision”") ]
+
+def rinfJ : J :=
+  let rows := RinfParameters.rows
+  let app := RinfParameters.appendixA
+  .obj [("act", actJ Related.Rinf.act),
+        ("adopted", .str Related.Rinf.adopted.iso),
+        ("published", .str Related.Rinf.published.iso),
+        ("entryIntoForce", .str Related.Rinf.entryIntoForce.iso),
+        ("appliesFrom", .str Related.Rinf.appliesFrom.iso),
+        ("consolidated", .str Related.Rinf.consolidated.iso),
+        ("m1Published", .str Related.Rinf.m1Published.iso),
+        ("provisions", .arr (Related.Rinf.provisions.map fun p =>
+          .obj [("place", .str (targetLabel p.target)), ("kind", .str (rinfKindName p.kind)),
+                ("bearers", .arr (p.bearers.map fun b => .str (rinfBearerName b))),
+                ("deadline", optStr (p.deadline.map Date.iso)), ("origin", .str (rinfOriginName p.origin)),
+                ("quote", .str p.source.quote)])),
+        ("layout", .obj [("articles", .num Related.Rinf.Text.articles.length),
+                         ("points", .num Related.Rinf.Text.points.length),
+                         ("appendices", .num Related.Rinf.Text.appendices.length),
+                         ("indexes", .num Related.Rinf.Text.indexes.length),
+                         ("references", .num Related.Rinf.Text.refs.length),
+                         ("dangling", .num Related.Rinf.Text.text.dangling.length)]),
+        ("table1", .obj [("rows", .num rows.length),
+                         ("parameters", .num (rows.filter (3 ≤ ·.no.length)).length),
+                         ("outOfOrder", .arr ((Related.Rinf.outOfOrder rows).map fun (a, b) =>
+                            .obj [("row", pnoJ a), ("before", pnoJ b)])),
+                         ("orphans", .arr ((Related.Rinf.orphans rows).map pnoJ)),
+                         ("leavesWithoutDeadline", .arr ((Related.Rinf.leavesWithoutDeadline rows).map pnoJ)),
+                         ("citedIndexes", .arr ((Related.Rinf.citedIndexes rows).map fun (p, l) => .str s!"{p} [{l}]")),
+                         ("unresolvedIndexes", .num (Related.Rinf.unresolvedIndexes rows app).length),
+                         ("ccsCited", .arr ((Related.Rinf.ccsCited rows).map .str))]),
+        ("appendixA", .obj [("entries", .num app.length),
+                            ("pointsMissing", .arr ((Related.Rinf.appendixPointsMissing app rows).map fun (l, n) =>
+                               .obj [("entry", .str l), ("point", pnoJ n)])),
+                            ("ccsIndexes", .arr ((Related.Rinf.ccsIndexes app).map fun (l, i) =>
+                               .obj [("entry", .str l), ("index", .str i),
+                                     ("reference", optStr ((Specs.Ccs.a2 i).map (·.reference))),
+                                     ("version", optStr ((Specs.Ccs.a2 i).map (·.version)))])),
+                            ("ccsMismatches", .num (Related.Rinf.ccsIndexMismatches app Specs.Ccs.Tables.tableA2).length)]),
+        ("observations", .arr (rinfObservations.map fun (n, d) =>
+          .obj [("theorem", .str ("LeanTsiRailways.Related.Rinf." ++ n)), ("statement", .str d)]))]
+
 /-- Every source quoted anywhere, for `tools/verify_sources.py`. -/
 def allSources : List Source :=
   register.flatMap (·.sources) ++ related.flatMap (·.sources) ++ Specs.Tel.sources ++
     Specs.Tel.Articles.sources ++ Specs.Tel.DataPresentation.sources ++ Specs.Tel.Annex.sources ++
-    Specs.Ope.sources ++ Specs.Ope.instructionSources ++ Specs.Ccs.sources ++ defectSources
+    Specs.Ope.sources ++ Specs.Ope.instructionSources ++ Specs.Ccs.sources ++ Related.Rinf.sources ++
+    defectSources
 
 def entryJ (e : TsiAct) : J :=
   .obj [("tsi", .str e.tsi.abbrev), ("subject", .str e.tsi.subject), ("act", actJ e.act),
@@ -328,9 +407,10 @@ def siteData : J :=
         ("tel", telJ),
         ("ope", opeJ),
         ("ccs", ccsJ),
+        ("rinf", rinfJ),
         ("files", .arr (sourceFiles.map fileJ)),
         ("sources", .arr (allSources.eraseDups.map sourceJ)),
-        ("absences", .arr (Specs.Ope.absences.map sourceJ)),
+        ("absences", .arr ((Specs.Ope.absences ++ Related.Rinf.absences).map sourceJ)),
         ("occurrences", .arr [occurrencesJ Specs.Tel.DataPresentation.xsdOccurrences]),
         ("checks", .arr (checks.map fun (n, d, b) =>
           .obj [("theorem", .str n), ("statement", .str d), ("holds", .bool b)]))]

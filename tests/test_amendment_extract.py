@@ -160,7 +160,7 @@ class RinfParameters(unittest.TestCase):
                          [[1, 1, 1, 3, 14], [1, 1, 1, 3, 14, 3], [1, 2, 0, 0, 0, 5]])
 
     def test_module(self):
-        lean = rp.to_lean(rp.parameters(RINF), "Test.Rinf", "fixture", "0" * 64)
+        lean = rp.to_lean(rp.parameters(RINF), [], [], "Test.Rinf", "fixture", "0" * 64)
         self.assertIn("namespace Test.Rinf", lean)
         self.assertIn("[1, 1, 1, 3, 14, 3]", lean)
 
