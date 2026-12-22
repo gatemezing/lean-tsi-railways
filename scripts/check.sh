@@ -51,5 +51,20 @@ if [ -f "$rinf_pdf" ]; then
   diff -q build/RinfParameters.lean LeanTsiRailways/Related/RinfParameters.lean
 fi
 
+ccs_pdf=sources/OJ_L_202600693_EN_TXT.pdf
+if [ -f "$ccs_pdf" ]; then
+  echo "== CCS TSI amendment: the committed Annexes and tables are what the tools make of the text now"
+  for annex in I II; do
+    python3 tools/oj_extract.py "$ccs_pdf" --replaced-annex "$annex" \
+      --namespace "LeanTsiRailways.Specs.Ccs.Annex$annex" \
+      --title "CCS TSI, Annex $annex as Implementing Regulation (EU) 2026/693 puts it in place" \
+      --lean "build/Ccs-Annex$annex.lean" 2>/dev/null
+    diff -q "build/Ccs-Annex$annex.lean" "LeanTsiRailways/Specs/Ccs/Annex$annex.lean"
+  done
+  python3 tools/ccs_tables.py "$ccs_pdf" --namespace LeanTsiRailways.Specs.Ccs.Tables \
+    --lean build/Ccs-Tables.lean 2>/dev/null
+  diff -q build/Ccs-Tables.lean LeanTsiRailways/Specs/Ccs/Tables.lean
+fi
+
 echo "== Site"
 python3 tools/build_site.py --data build/site-data.json --defects defects/defects.json --out public

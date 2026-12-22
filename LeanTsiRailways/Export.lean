@@ -4,13 +4,15 @@ import LeanTsiRailways.Specs.Tel
 import LeanTsiRailways.Specs.Tel.DataPresentation
 import LeanTsiRailways.Specs.Tel.Annex
 import LeanTsiRailways.Specs.Ope
+import LeanTsiRailways.Specs.Ccs
 
 /-!
   # Export for the web site
 
   `LeanTsiRailways.Export`: the register, the related acts, the dates and layout of the TEL TSI,
-  the instructions of the 2023 amendment of the OPE TSI, the results of the checks, and every
-  source with the words it quotes, as JSON.  Printed by `lake exe tsi-export`, read by
+  the instructions of the 2023 amendment of the OPE TSI, the 2026 amendment of the CCS TSI and the
+  Annexes it puts in place, the results of the checks, and every source with the words it quotes,
+  as JSON.  Printed by `lake exe tsi-export`, read by
   `tools/build_site.py` (the site) and `tools/verify_sources.py` (which checks each quote against
   its file).  Both therefore use the very data the theorems are about, not a copy of it.
 -/
@@ -226,11 +228,66 @@ def opeJ : J :=
         ("outOfOrder", .arr (Specs.Ope.outOfOrder Specs.Ope.instructions |>.map fun (a, b) =>
           .arr [.num a, .num b]))]
 
+/-! ## The 2026 amendment of the CCS TSI -/
+
+def opCcsName : Specs.Ccs.Op → String
+  | .replace => "replace"
+  | .amend => "amend"
+  | .delete => "delete"
+
+/-- What the layout checks find in an Annex the amendment puts in place. -/
+def ccsLayoutJ (annex : String) (t : ActText) : J :=
+  .obj [("points", .num t.points.length), ("appendices", .num t.appendices.length),
+        ("tocEntries", .num t.toc.length), ("references", .num t.refs.length),
+        ("tocMissing", .num t.tocMissing.length),
+        ("tocMissingBelowLevel3", .num (t.points.filter fun p => 4 ≤ p.no.length).length),
+        ("tocOther", .num (t.tocExtra.length + t.tocHeadingMismatches.length + t.tocPageMismatches.length)),
+        ("dangling", .arr (t.dangling.map fun r =>
+          .obj [("from", .str s!"{annex}, {(locLabel r.src).replace "Annex, " ""}"),
+                ("to", .str ((targetLabel r.target).replace "Annex," (annex ++ ",")))])),
+        ("orphans", .num t.orphans.length), ("numberingGaps", .num t.siblingGaps.length),
+        ("duplicates", .num t.duplicatePoints.length)]
+
+def ccsJ : J :=
+  let a1 := Specs.Ccs.Tables.tableA1
+  let a2 := Specs.Ccs.Tables.tableA2
+  .obj [("act", actJ Specs.Ccs.act),
+        ("published", .str Specs.Ccs.published.iso),
+        ("adopted", .str Specs.Ccs.adopted.iso),
+        ("entryIntoForce", .str Specs.Ccs.entryIntoForce.iso),
+        ("instructions", .arr (Specs.Ccs.instructions.map fun i =>
+          .obj [("no", .str i.no), ("target", .str i.target), ("op", .str (opCcsName i.op)),
+                ("quote", .str i.source.quote)])),
+        ("articleCitations", .arr (Specs.Ccs.articleCitations.map fun (w, p, src) =>
+          .obj [("in", .str w), ("point", .str p.render),
+                ("exists", .bool (Specs.Ccs.AnnexI.text.pointNos.contains p)),
+                ("quote", .str src.quote)])),
+        ("annexI", ccsLayoutJ "Annex I" Specs.Ccs.AnnexI.text),
+        ("annexII", ccsLayoutJ "Annex II" Specs.Ccs.AnnexII.text),
+        ("tables", .obj [
+          ("a1Rows", .num a1.length),
+          ("a1Deleted", .arr ((a1.filter (·.indexes.isNone)).map fun r => .str r.label)),
+          ("a2Rows", .num a2.length),
+          ("a2Reserved", .arr ((a2.filter (·.status == .reserved)).map fun r => .str r.index)),
+          ("a2Deleted", .num (a2.filter (·.status == .deleted)).length),
+          ("standards", .num Specs.Ccs.Tables.standards.length),
+          ("rowCitations", .num Specs.Ccs.Tables.rowCitations.length),
+          ("indexCitations", .num Specs.Ccs.Tables.indexCitations.length),
+          ("unresolved", .num (Specs.Ccs.unresolved a1 a2).length),
+          ("toReserved", .arr ((Specs.Ccs.toReserved a1 a2).map fun (r, i) =>
+            .obj [("row", .str r), ("index", .str i)])),
+          ("unlisted", .num (Specs.Ccs.unlisted a1 a2).length),
+          ("citationsUnresolved",
+            .num (Specs.Ccs.citationsUnresolved Specs.Ccs.Tables.rowCitations a1).length),
+          ("uncited", .num (Specs.Ccs.uncited a1 Specs.Ccs.Tables.rowCitations).length),
+          ("indexCitationsUnresolved",
+            .num (Specs.Ccs.indexCitationsUnresolved Specs.Ccs.Tables.indexCitations a2).length)])]
+
 /-- Every source quoted anywhere, for `tools/verify_sources.py`. -/
 def allSources : List Source :=
   register.flatMap (·.sources) ++ related.flatMap (·.sources) ++ Specs.Tel.sources ++
     Specs.Tel.Articles.sources ++ Specs.Tel.DataPresentation.sources ++ Specs.Tel.Annex.sources ++
-    Specs.Ope.sources ++ Specs.Ope.instructionSources ++ defectSources
+    Specs.Ope.sources ++ Specs.Ope.instructionSources ++ Specs.Ccs.sources ++ defectSources
 
 def entryJ (e : TsiAct) : J :=
   .obj [("tsi", .str e.tsi.abbrev), ("subject", .str e.tsi.subject), ("act", actJ e.act),
@@ -270,6 +327,7 @@ def siteData : J :=
         ("related", .arr (related.map relatedJ)),
         ("tel", telJ),
         ("ope", opeJ),
+        ("ccs", ccsJ),
         ("files", .arr (sourceFiles.map fileJ)),
         ("sources", .arr (allSources.eraseDups.map sourceJ)),
         ("absences", .arr (Specs.Ope.absences.map sourceJ)),

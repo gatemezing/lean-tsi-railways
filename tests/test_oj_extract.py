@@ -237,5 +237,70 @@ class LeanOutput(unittest.TestCase):
         self.assertEqual(ox.lean_str('a "b" \\ c\nd'), '"a \\"b\\" \\\\ c\\nd"')
 
 
+REPLACED = ROOT / "tests" / "fixtures" / "synthetic_replaced.txt"
+
+
+def replaced(label: str = "I", text: str | None = None):
+    text = REPLACED.read_text(encoding="utf-8") if text is None else text
+    return ox.extract(ox.replaced_annex(text, label), "fixture", replaced=True)
+
+
+class ReplacedAnnex(unittest.TestCase):
+    """--replaced-annex: an Annex that an amending act puts in place, read on a synthetic fixture."""
+
+    def setUp(self):
+        self.ex = replaced()
+
+    def test_only_the_annex_named_is_read(self):
+        self.assertEqual([p.no for p in replaced("II").points], [[1]])
+        self.assertEqual(replaced("II").points[0].heading, "GENERAL")
+        with self.assertRaises(ValueError):
+            ox.replaced_annex(REPLACED.read_text(encoding="utf-8"), "III")
+
+    def test_pages_are_kept(self):
+        self.assertEqual([(p.no, p.page) for p in self.ex.points],
+                         [([1], 2), ([1, 1], 2), ([2], 2), ([2, 1], 2), ([2, 2], 3)])
+
+    def test_table_of_contents_without_heading(self):
+        self.assertEqual([(t.label, t.heading, t.page) for t in self.ex.toc], [
+            ("1", "INTRODUCTION", 2), ("1.1", "Scope", 2), ("2", "REQUIREMENTS", 2), ("2.1", "General", 2),
+            ("2.2", "Testing", 3), ("A", "Specifications", 3), ("B", "", 4), ("B1", "Transitions", 4)])
+        self.assertEqual((ox.toc_missing(self.ex), ox.toc_extra(self.ex)), ([], []))
+        self.assertEqual((ox.toc_heading_mismatches(self.ex), ox.toc_page_mismatches(self.ex)), ([], []))
+
+    def test_appendices_in_order_with_footnote_mark(self):
+        # "Appendix A (1)": a footnote mark; "Appendix E" alone, after Appendix A: a table cell.
+        # Appendix B has no title: the part after it is not taken for one.
+        self.assertEqual([(a.label, a.heading) for a in self.ex.appendices],
+                         [("A", "Specifications"), ("B", ""), ("B1", "Transitions")])
+
+    def test_heading_after_a_page_break(self):
+        # The line before "2.2." ends with ",", but on the page before: it is not a reference
+        # wrapped onto "2.2.", so the next line is its heading.
+        self.assertIn(([2, 2], "Testing"), [(p.no, p.heading) for p in self.ex.points])
+        text = REPLACED.read_text(encoding="utf-8")
+        p1, p2, p3, p4 = text.split("\f")
+        same_page = replaced(text="\f".join([p1, p2 + p3, p4]))
+        self.assertNotIn([2, 2], [p.no for p in same_page.points])
+
+    def test_articles_and_points_of_a_specification_are_external(self):
+        ext = [(r.src, r.target) for r in self.ex.external_refs]
+        self.assertIn((("point", [1, 1]), ("article", 2)), ext)
+        self.assertIn((("point", [2, 1]), ("point", [3, 1, 2, 3])), ext)  # "Index 7, point 3.1.2.3"
+        self.assertIn((("appendix", "A"), ("point", [3, 1])), ext)  # Table A 1: "3 (point 3.1)"
+        self.assertEqual([(r.src, r.target) for r in ox.dangling(self.ex)], [
+            (("point", [2, 1]), ("point", [9, 9])), (("appendix", "A"), ("appendix", "E")),
+            (("appendix", "B1"), ("point", [6, 6]))])
+
+    def test_generic_mode_misreads_it(self):
+        # Without --replaced-annex the same text yields no table of contents.
+        ex = ox.extract(ox.replaced_annex(REPLACED.read_text(encoding="utf-8"), "I"), "fixture")
+        self.assertEqual(ex.toc, [])
+
+    def test_cli_refuses_drop_struck_with_replaced_annex(self):
+        with self.assertRaises(SystemExit):
+            ox.main([str(REPLACED), "--replaced-annex", "I", "--drop-struck", "--namespace", "X"])
+
+
 if __name__ == "__main__":
     unittest.main()

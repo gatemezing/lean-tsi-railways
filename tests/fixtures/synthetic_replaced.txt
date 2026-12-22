@@ -1,0 +1,51 @@
+SYNTHETIC TEST FIXTURE. This is not a legal text. It imitates an amending act that puts an Annex in place.
+                                            ANNEX I
+‘ANNEX I
+1.     INTRODUCTION ............................................................ 2
+1.1.   Scope ................................................................... 2
+2.     REQUIREMENTS ............................................................ 2
+2.1.   General ................................................................. 2
+2.2.   Testing ................................................................. 3
+Appendix A Specifications ...................................................... 3
+Appendix B ..................................................................... 4
+B1. Transitions ................................................................ 4
+1.     INTRODUCTION
+1.1.   Scope
+This Annex applies as set out in Article 2 of this Regulation and in point 2.1.
+2.     REQUIREMENTS
+2.1.   General
+The system shall comply with Index 7, point 3.1.2.3, with Appendix A, Table A 1, 4.1 b and with
+point 9.9.
+For the reasons set out in point 1.1,
+2.2.
+Testing
+The tests are in Appendix B.
+Appendix A (1)
+Specifications
+Table A 1
+4.1 a Intentionally deleted
+4.1 b 1, 2a
+4.2 a 37 b, 3 (point 3.1)
+Table A 2
+    Index   Reference   Name of Specification     Version   Notes
+    1       SYN-1       Synthetic one             1.0.0
+    2a      SYN-2       Synthetic two             2.0.0
+    2b                  Intentionally deleted
+    3                   Reserved
+    37b     SYN-37      Synthetic three           3.1.0     index 2a
+Note: index 2a replaces index 2.
+Table A 3
+    No    Reference   Document name and comments      Version   Note
+    A1    EN 00000    Synthetic standard              2099
+Table A 4
+    No    Reference   Document name and comments      Version   Note
+    A2    EN 00001    Another synthetic standard      2098
+Appendix E
+Appendix B
+B1. Transitions
+Point 2.2 applies; point 6.6 of the previous version is deleted. See Appendix A, Table A.1, 4.2 a, and
+Table A 1, 4.1 b and 4.2 a. Index 37 b and index 85 v1.1.0 apply.
+                                            ANNEX II
+‘ANNEX II
+1.     GENERAL
+This Annex is synthetic.

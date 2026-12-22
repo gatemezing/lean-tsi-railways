@@ -222,6 +222,39 @@ class Helpers(unittest.TestCase):
         self.assertIn("Out of order: none.", bs.build_ope_section(ope))
         self.assertEqual(bs.build_ope_section(None), "")
 
+    def test_ccs_section(self):
+        act = {"short": "(EU) 2099/2", "url": "https://example.org/act2"}
+        lay = {"points": 3, "appendices": 1, "tocEntries": 2, "references": 4, "tocMissing": 1,
+               "tocMissingBelowLevel3": 1, "tocOther": 0, "orphans": 0, "numberingGaps": 0, "duplicates": 0,
+               "dangling": [{"from": "Annex I, Appendix B1", "to": "Annex I, point 9.9"}]}
+        ccs = {"act": act, "adopted": "2099-01-01", "published": "2099-02-01", "entryIntoForce": "2099-02-21",
+               "instructions": [{"no": "(1)", "target": "Annex <I>", "op": "replace", "quote": "Annex I & more"}],
+               "articleCitations": [{"in": "Article 2", "point": "7.1", "exists": True, "quote": "point 7.1"},
+                                    {"in": "Article 3", "point": "6.9", "exists": False, "quote": "point 6.9"}],
+               "annexI": lay, "annexII": dict(lay, dangling=[], tocMissing=2, tocMissingBelowLevel3=1),
+               "tables": {"a1Rows": 5, "a1Deleted": ["4.1 a"], "a2Rows": 7, "a2Reserved": ["3"], "a2Deleted": 1,
+                          "standards": 2, "rowCitations": 9, "indexCitations": 4, "unresolved": 0,
+                          "toReserved": [{"row": "4.2 a", "index": "3"}], "unlisted": 0,
+                          "citationsUnresolved": 0, "uncited": 1, "indexCitationsUnresolved": 0}}
+        html = bs.build_ccs_section(ccs)
+        self.assertIn("21 February 2099", html)
+        self.assertIn("Annex &lt;I&gt;", html)
+        self.assertIn("Annex I &amp; more", html)
+        self.assertIn("<td>NO</td>", html)
+        self.assertIn("Annex I, Appendix B1 cites Annex I, point 9.9", html)
+        self.assertIn("4.2 a (index 3)", html)
+        self.assertIn("(1 of them of the first three levels)", html)
+        self.assertEqual(html.count("of them of the first three levels"), 1)
+        self.assertIn("1 (all of the fourth level or below", html)
+        self.assertIn("annex1_dangling_explained", html)
+        checker = Balanced()
+        checker.feed(html)
+        self.assertEqual(checker.errors, [])
+        self.assertNotIn("coverage/", html)
+        act["celex"] = "32099R0002"
+        self.assertIn('href="coverage/ccs.html"', bs.build_ccs_section(ccs, {"32099R0002": "ccs"}))
+        self.assertEqual(bs.build_ccs_section(None), "")
+
     def test_fmt_date(self):
         self.assertEqual(bs.fmt_date("2026-02-06"), "6 February 2026")
         self.assertEqual(bs.fmt_date(None), "date not recorded")

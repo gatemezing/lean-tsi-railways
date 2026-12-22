@@ -74,10 +74,21 @@ APPENDIX_PART = re.compile(r"^([A-Z]\.\d+(?:\.[A-Z])?)\s+(\S.*)$")
 INDEX_ENTRY = re.compile(r"^\[([A-Z]?\.?\d+|[A-Z])\]\s+\S")
 # End of a table-of-contents entry: dot leaders and/or a page number set apart at the line end.
 LEADERS = re.compile(r"(?:(?:\s?\.){2,}\s*(\d+)?|\s{3,}(\d{1,3}))\s*$")
-TOC_START = re.compile(r"^TABLE OF CONTENTS?$")
+TOC_START = re.compile(r"^(?:TABLE OF CONTENTS?|Table of contents)$")
 TOC_POINT = re.compile(r"^(\d+(?:\.\d+)*)\.\s+(.*)$")
 TOC_APPENDIX = re.compile(r"^APPENDIX ([A-Z])\s+(.*)$")
 TOC_PART = re.compile(r"^([A-Z]\.\d+(?:\.[A-Z])?)\s+(.*)$")
+# An Annex that an amending act puts in place ("Annex I is replaced by the text in Annex I to this
+# Regulation"), read with --replaced-annex: its text opens with a quotation mark, "‘ANNEX I", and
+# heads its appendices "Appendix A (40)", its parts "B1. Changes ..." and "Appendix C.1: ESC ...".
+INNER_ANNEX = re.compile(r"^‘ANNEX ([IVX]+)$")
+REPLACED_APPENDIX_PART = re.compile(r"^(?:Appendix\s+)?([A-Z]\.?\d+)[.:]\s+(\S.*)$")
+TOC_APPENDIX_BARE = re.compile(r"^Appendix ([A-Z])(?:\s+(.*))?$")
+# "Index 77, point 3.1.2.3": a point of the specification at index 77 of Appendix A, Table A 2;
+# in a cell of Table A 1 the index stands alone: "77 (point 3.1)".
+INDEX_POINT = re.compile(r"(?:\bIndex\s+\d+[a-z]?\s*,?\s*\(?|(?<![\d.])\d{1,3}[a-z]?\s+\()\s*points?\s+("
+                         r"\d+(?:\.\d+)+(?:\s*(?:,|and|or)\s*(?:points?\s+)?\d+(?:\.\d+)+)*)")
+
 # Table header of a column that cites another TSI, as in Appendix A: "Reference in the OPE TSI".
 OTHER_TSI_COLUMN = re.compile(r"Reference in the (?!Telematics\b)[A-Z][\w&]* TSI")
 FOOTNOTE_MARK = re.compile(r"\s*\(\d+\)$")
@@ -246,19 +257,46 @@ def headings_agree(a: str, b: str) -> bool:
     return a.startswith(b) or b.startswith(a)
 
 
-def parse_toc_entry(text: str, page: int | None) -> TocEntry | None:
-    for pattern in (TOC_APPENDIX, TOC_PART, TOC_POINT):
+def parse_toc_entry(text: str, page: int | None, replaced: bool = False) -> TocEntry | None:
+    patterns = ((TOC_APPENDIX, TOC_APPENDIX_BARE, REPLACED_APPENDIX_PART, TOC_PART, TOC_POINT)
+                if replaced else (TOC_APPENDIX, TOC_PART, TOC_POINT))
+    for pattern in patterns:
         m = pattern.match(text)
         if m:
-            return TocEntry(m.group(1), clean_heading(m.group(2)), page or 0)
+            return TocEntry(m.group(1), clean_heading(m.group(2) or ""), page or 0)
     return None
 
 
-def extract(text: str, source: str) -> Extraction:
+def replaced_annex(text: str, label: str) -> str:
+    """The text of the Annex `label` that an amending act puts in place: from its line
+    "‘ANNEX I" to the next Annex of the amending act ("ANNEX II") or the end.  Every other line
+    is blanked, and the pages are kept, so that page numbers stay those printed."""
+    pages = text.split("\f")
+    inside, seen, out = False, False, []
+    for chunk in pages:
+        kept = []
+        for raw in chunk.split("\n"):
+            line = collapse(raw)
+            m = INNER_ANNEX.match(line)
+            if m and not seen:
+                inside = seen = m.group(1) == label
+            elif inside and ANNEX.match(line):
+                inside = False
+            kept.append(raw if inside else "")
+        out.append("\n".join(kept))
+    if not seen:
+        raise ValueError(f"no ‘ANNEX {label} in the text")
+    return "\f".join(out)
+
+
+def extract(text: str, source: str, replaced: bool = False) -> Extraction:
+    """`replaced`: `text` is an Annex that an amending act puts in place (`replaced_annex`): it
+    has no articles, its references to articles are to the act it amends, and it heads its
+    appendices and parts as the CCS TSI does."""
     ex = Extraction(source=source, sha256=hashlib.sha256(text.encode("utf-8")).hexdigest())
     lines = clean_lines(text)
     has_preamble_end = any(ADOPTED.match(line) for _, line, _ in lines)
-    state = "preamble" if has_preamble_end else "articles"
+    state = "annex" if replaced else "preamble" if has_preamble_end else "articles"
     sections: list[tuple[tuple, list[str]]] = [(("preamble",), [])]
     last_point: list[int] | None = None
     current_article: Article | None = None
@@ -306,6 +344,12 @@ def extract(text: str, source: str) -> Extraction:
             i += 1
             continue
 
+        if replaced and state == "annex" and not ex.toc and not ex.points:
+            lm = LEADERS.search(raw.rstrip())
+            if lm and parse_toc_entry(collapse(raw.rstrip()[:lm.start()]), None, True):
+                state = "toc"  # a table of contents without a heading
+                continue
+
         if state == "toc":
             m = POINT.match(line)
             if ex.toc and m and not LEADERS.search(raw.rstrip()) and not toc_pending \
@@ -317,19 +361,27 @@ def extract(text: str, source: str) -> Extraction:
             entry_text = (toc_pending + " " + body).strip() if toc_pending else body
             if lm:
                 page_no = lm.group(1) or lm.group(2)
-                entry = parse_toc_entry(entry_text, int(page_no) if page_no else None)
+                entry = parse_toc_entry(entry_text, int(page_no) if page_no else None, replaced)
                 if entry:
                     ex.toc.append(entry)
                 toc_pending = ""
-            elif parse_toc_entry(entry_text, None) or toc_pending:
+            elif parse_toc_entry(entry_text, None, replaced) or toc_pending:
                 toc_pending = entry_text
             i += 1
             continue
 
-        m = APPENDIX.match(line)
+        m = APPENDIX.match(clean_heading(line) if replaced else line)
+        if m and replaced:
+            # Appendices come in order, A first: "Appendix E" alone on a line before Appendix D
+            # is a cell of a table that cites it.
+            letters = [a.label for a in ex.appendices if len(a.label) == 1]
+            if m.group(1) != (chr(ord(letters[-1]) + 1) if letters else "A"):
+                m = None
         if m and state in ("annex", "appendix"):
             state, current_appendix, std_col, other_col, tel_col = "appendix", m.group(1), None, None, None
-            heading = clean_heading(nxt) if nxt and not APPENDIX_PART.match(nxt) else ""
+            heading = clean_heading(nxt) if nxt and not APPENDIX_PART.match(nxt) \
+                and not (replaced and (REPLACED_APPENDIX_PART.match(nxt) or APPENDIX.match(nxt)
+                                       or nxt.endswith("."))) else ""
             ex.appendices.append(Appendix(current_appendix, heading, page))
             sections.append((("appendix", current_appendix), []))
             i += 2 if heading else 1
@@ -337,8 +389,12 @@ def extract(text: str, source: str) -> Extraction:
 
         if state == "appendix":
             m = APPENDIX_PART.match(line)
-            if m and m.group(1).startswith(current_appendix + ".") and len(m.group(2)) <= 150 \
-                    and m.group(1) not in [a.label for a in ex.appendices]:
+            if replaced:
+                m = REPLACED_APPENDIX_PART.match(line)
+                if m and not m.group(1).startswith(current_appendix):
+                    m = None
+            if m and m.group(1).startswith(current_appendix + "." if not replaced else current_appendix) \
+                    and len(m.group(2)) <= 150 and m.group(1) not in [a.label for a in ex.appendices]:
                 ex.appendices.append(Appendix(m.group(1), clean_heading(m.group(2)), page))
                 sections.append((("appendix", m.group(1)), []))
                 other_col = tel_col = None
@@ -374,7 +430,9 @@ def extract(text: str, source: str) -> Extraction:
             no = [int(x) for x in m.group(1).split(".")]
             heading = clean_heading(m.group(2) or "")
             consumed = 1
-            wrapped = i > 0 and WRAPPED_REF.search(lines[i - 1][1]) is not None
+            # A reference wrapped onto this line ("see point\n4.2.1."), on the same page: the line
+            # before a page break ends a footnote of the page before.
+            wrapped = i > 0 and lines[i - 1][0] == page and WRAPPED_REF.search(lines[i - 1][1]) is not None
             if not heading and not wrapped and nxt and not STRUCTURAL.match(nxt):
                 heading, consumed = clean_heading(nxt), 2
             if is_heading(no, heading) and (last_point is None or no >= last_point):
@@ -399,7 +457,7 @@ def extract(text: str, source: str) -> Extraction:
         i += 1
 
     for loc, body in sections:
-        find_refs(ex, loc, " ".join(body))
+        find_refs(ex, loc, " ".join(body), replaced)
     repair_spacing(ex)
     return ex
 
@@ -460,9 +518,11 @@ def article_target(n: int, letter: str, k: int | None) -> tuple:
     return ("article", n) if k is None else ("paragraph", n, k)
 
 
-def find_refs(ex: Extraction, loc: tuple, joined: str) -> None:
+def find_refs(ex: Extraction, loc: tuple, joined: str, replaced: bool = False) -> None:
+    """`replaced`: the text is an Annex put in place by an amending act, which has no articles of
+    its own: every reference to an article is to another act, the one amended or another."""
     for m in REF_ARTICLE.finditer(joined):
-        ext = external(joined[m.end():])
+        ext = replaced or external(joined[m.end():])
         art: tuple[int, str] | None = None
         for item in re.finditer(r"(?:(\d+)([a-z]?)|\((\d+)\))((?:\(\d+\))*)", m.group(1)):
             if item.group(3):  # "Article 9(3) to (6)": another paragraph of the same article
@@ -475,15 +535,19 @@ def find_refs(ex: Extraction, loc: tuple, joined: str) -> None:
     chains = []
     for m in CHAIN.finditer(joined):
         chains.append((m.start(), m.end()))
-        ext = external(joined[m.end():])
+        ext = replaced or external(joined[m.end():])
         n, letter = int(m.group(1)), m.group(2)
         for pm in CHAIN_PARAGRAPHS.finditer(m.group(3)):
             for num in re.findall(r"\d+", pm.group(1)):
                 add(ex, loc, article_target(n, letter, int(num)), joined, m, ext)
+    # In a replaced Annex, a point number that the section cites as a point of a specification
+    # ("Index 77, point 3.1.2.3") is that specification's wherever the section cites it.
+    of_index = {n for m in INDEX_POINT.finditer(joined) for n in re.findall(r"\d+(?:\.\d+)+", m.group(1))} \
+        if replaced else set()
     for m in REF_POINT.finditer(joined):
         ext = external(joined[m.end():])
         for num in re.findall(NUM, m.group(1)):
-            add(ex, loc, ("point", [int(x) for x in num.split(".")]), joined, m, ext)
+            add(ex, loc, ("point", [int(x) for x in num.split(".")]), joined, m, ext or num in of_index)
     for m in REF_SECTION.finditer(joined):
         add(ex, loc, ("point", [int(x) for x in m.group(1).split(".")]), joined, m,
             external(joined[m.end():]))
@@ -770,7 +834,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--json", type=Path, help="Write the JSON report here")
     ap.add_argument("--drop-struck", action="store_true",
                     help="Leave out the words struck through in the PDF (a draft's deletions)")
+    ap.add_argument("--replaced-annex", metavar="LABEL",
+                    help="Read only the Annex LABEL (I, II, ...) that an amending act puts in place "
+                         "of the Annex of the act it amends")
     args = ap.parse_args(argv)
+    if args.replaced_annex and args.drop_struck:
+        ap.error("--replaced-annex and --drop-struck cannot be combined")
 
     if args.drop_struck:
         if args.input.suffix.lower() != ".pdf":
@@ -780,6 +849,9 @@ def main(argv: list[str] | None = None) -> int:
         text, deleted, left = pdf_struck.clean_layout(args.input)
         ex = extract(text, args.source_name or args.input.name)
         ex.deleted, ex.numbers_left = deleted, left
+    elif args.replaced_annex:
+        text = replaced_annex(read_text(args.input), args.replaced_annex)
+        ex = extract(text, args.source_name or args.input.name, replaced=True)
     else:
         ex = extract(read_text(args.input), args.source_name or args.input.name)
     if args.lean:
