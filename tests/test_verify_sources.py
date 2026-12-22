@@ -16,7 +16,8 @@ sys.path.insert(0, str(ROOT / "tests"))
 from pdf_fixture import make_pdf  # noqa: E402
 
 TEXT = ("SYNTHETIC. Regulations (EU) No 1/2099 and\n(EU) No 2/2099   are repealed.\n"
-        "Each party shall selfassess its data, +/the deviation.\n")
+        "Each party shall selfassess its data, +/the deviation.\n"
+        "‘4.2. R o u t e B o o k\nThe Route Book is kept.\n")
 
 
 def source(quote: str, file: str = "act.txt") -> dict:
@@ -90,6 +91,22 @@ class Verify(unittest.TestCase):
         # pdftotext drops the hyphen of "self-" / "assess" and of "+/-" / "the" at a line end.
         self.assertEqual(self.run_on([source("shall self-assess its data, +/- the deviation.")]), ([], []))
         problems, _ = self.run_on([source("shall self assess its data")])
+        self.assertEqual(len(problems), 1)
+
+    def test_letter_spaced_heading_is_found_and_reported(self):
+        # pdftotext gives a heading printed letter-spaced with a space between its letters.
+        spaced: list[str] = []
+        problems, _ = vs.verify({"sources": [source("‘4.2. Route Book"), source("The Route Book is kept.")]},
+                                self.dir, self.dir / "cache", False, spaced)
+        self.assertEqual(problems, [])
+        self.assertEqual(len(spaced), 1)
+        self.assertIn("4.2. Route Book", spaced[0])
+
+    def test_spaces_are_ignored_only_where_the_text_is_letter_spaced(self):
+        # Without letter spacing in the text, a quote that splits a word still fails.
+        problems, _ = self.run_on([source("The RouteBook is kept.")])
+        self.assertEqual(len(problems), 1)
+        problems, _ = self.run_on([source("‘4.2. Rout Book")])
         self.assertEqual(len(problems), 1)
 
     def test_quote_not_in_text_fails(self):

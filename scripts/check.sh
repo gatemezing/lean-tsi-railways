@@ -35,5 +35,21 @@ if [ -f "$tel_pdf" ]; then
   diff -q build/Tel-Text.lean LeanTsiRailways/Specs/Tel/Text.lean
 fi
 
+ope_pdf=sources/CELEX_32023R1693_EN_TXT.pdf
+if [ -f "$ope_pdf" ]; then
+  echo "== OPE TSI amendment: the committed instructions are what the extractor makes of the text now"
+  python3 tools/amendment_extract.py "$ope_pdf" --namespace LeanTsiRailways.Specs.Ope.Text \
+    --title "OPE TSI amendment (Implementing Regulation (EU) 2023/1693)" --lean build/Ope-Text.lean 2>/dev/null
+  diff -q build/Ope-Text.lean LeanTsiRailways/Specs/Ope/Text.lean
+fi
+
+rinf_pdf=sources/CELEX_02019R0777-20230928_EN_TXT.pdf
+if [ -f "$rinf_pdf" ]; then
+  echo "== RINF: the committed parameter numbers are what the tool makes of the text now"
+  python3 tools/rinf_parameters.py "$rinf_pdf" --namespace LeanTsiRailways.Related.RinfParameters \
+    --lean build/RinfParameters.lean 2>/dev/null
+  diff -q build/RinfParameters.lean LeanTsiRailways/Related/RinfParameters.lean
+fi
+
 echo "== Site"
 python3 tools/build_site.py --data build/site-data.json --defects defects/defects.json --out public

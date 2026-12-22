@@ -3,15 +3,16 @@ import LeanTsiRailways.Related
 import LeanTsiRailways.Specs.Tel
 import LeanTsiRailways.Specs.Tel.DataPresentation
 import LeanTsiRailways.Specs.Tel.Annex
+import LeanTsiRailways.Specs.Ope
 
 /-!
   # Export for the web site
 
   `LeanTsiRailways.Export`: the register, the related acts, the dates and layout of the TEL TSI,
-  the results of the checks, and every source with the words it quotes, as JSON.  Printed by
-  `lake exe tsi-export`, read by `tools/build_site.py` (the site) and `tools/verify_sources.py`
-  (which checks each quote against its file).  Both therefore use the very data the theorems are
-  about, not a copy of it.
+  the instructions of the 2023 amendment of the OPE TSI, the results of the checks, and every
+  source with the words it quotes, as JSON.  Printed by `lake exe tsi-export`, read by
+  `tools/build_site.py` (the site) and `tools/verify_sources.py` (which checks each quote against
+  its file).  Both therefore use the very data the theorems are about, not a copy of it.
 -/
 
 namespace LeanTsiRailways.Export
@@ -185,11 +186,51 @@ def telJ : J :=
           ("tocMismatches", .num (t.tocMissing.length + t.tocExtra.length +
             t.tocHeadingMismatches.length + t.tocPageMismatches.length))])]
 
+/-! ## The 2023 amendment of the OPE TSI -/
+
+def opOpeName : Specs.Ope.Op → String
+  | .replace => "replace"
+  | .amend => "amend"
+  | .delete => "delete"
+
+def opeJ : J :=
+  .obj [("act", actJ Specs.Ope.act),
+        ("published", .str Specs.Ope.published.iso),
+        ("entryIntoForce", .str Specs.Ope.entryIntoForce.iso),
+        ("dated", .arr (Specs.Ope.dated.map fun d =>
+          .obj [("place", .str d.place), ("date", .str d.date.iso), ("deleted", .bool d.deleted),
+                ("quote", .str d.source.quote)])),
+        ("inserted", .arr (Specs.Ope.inserted.map fun p =>
+          .obj [("article", .str p.article),
+                ("kind", .str (match p.kind with | .obligation => "obligation" | .rule => "rule")),
+                ("bearers", .arr (p.bearers.map .str)), ("deadline", optStr (p.deadline.map Date.iso)),
+                ("quote", .str p.source.quote)])),
+        ("instructions", .arr (Specs.Ope.instructions.map fun i =>
+          .obj [("no", .num i.no), ("op", .str (opOpeName i.op)),
+                ("targets", .arr (i.targets.map fun t => .str t.render)), ("part", .bool i.part),
+                ("words", .str (Specs.Ope.words i.no))])),
+        ("headings", .arr (Specs.Ope.headings.map fun h =>
+          .obj [("instruction", .num h.instruction), ("point", .str h.point.render),
+                ("heading", .str h.heading)])),
+        ("headingChecks", .arr (
+          (Specs.Ope.table32Agrees.map fun (p, b) =>
+            .obj [("by", .str "Table of point 3.2 (instruction (3))"), ("point", .str p.render),
+                  ("agrees", .bool b)]) ++
+          (Specs.Ope.telA2Agrees.map fun (p, b) =>
+            .obj [("by", .str "TEL TSI, Appendix A.2"), ("point", .str p), ("agrees", .bool b)]))),
+        ("appendixAHeadings", .num Specs.Ope.headingsA.length),
+        ("europeanInstructionsInAppendixA", .arr (Specs.Ope.citedInA.map .num)),
+        ("rinfParametersCited",
+          .num (Specs.Ope.Text.rinfParameters.flatMap (·.2)).eraseDups.length),
+        ("rinfParametersDefined", .num Related.RinfParameters.parameters.length),
+        ("outOfOrder", .arr (Specs.Ope.outOfOrder Specs.Ope.instructions |>.map fun (a, b) =>
+          .arr [.num a, .num b]))]
+
 /-- Every source quoted anywhere, for `tools/verify_sources.py`. -/
 def allSources : List Source :=
   register.flatMap (·.sources) ++ related.flatMap (·.sources) ++ Specs.Tel.sources ++
     Specs.Tel.Articles.sources ++ Specs.Tel.DataPresentation.sources ++ Specs.Tel.Annex.sources ++
-    defectSources
+    Specs.Ope.sources ++ Specs.Ope.instructionSources ++ defectSources
 
 def entryJ (e : TsiAct) : J :=
   .obj [("tsi", .str e.tsi.abbrev), ("subject", .str e.tsi.subject), ("act", actJ e.act),
@@ -228,8 +269,10 @@ def siteData : J :=
             .obj [("tsi", .str e.tsi.abbrev), ("act", .str a.shortCitation)])),
         ("related", .arr (related.map relatedJ)),
         ("tel", telJ),
+        ("ope", opeJ),
         ("files", .arr (sourceFiles.map fileJ)),
         ("sources", .arr (allSources.eraseDups.map sourceJ)),
+        ("absences", .arr (Specs.Ope.absences.map sourceJ)),
         ("occurrences", .arr [occurrencesJ Specs.Tel.DataPresentation.xsdOccurrences]),
         ("checks", .arr (checks.map fun (n, d, b) =>
           .obj [("theorem", .str n), ("statement", .str d), ("holds", .bool b)]))]

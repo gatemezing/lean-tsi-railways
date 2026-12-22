@@ -8,7 +8,12 @@ that names a file in ``sources/`` and quotes words from it:
 * the quoted words must occur in the file's text, with whitespace collapsed on both sides, or
   else with hyphens (and the spaces after them) also removed on both sides: in its default mode
   ``pdftotext`` drops a hyphen that ends a line ("self-" / "assess" becomes "selfassess"), and a
-  quote gives the word as printed;
+  quote gives the word as printed; or else, last, with all spaces removed as well, but only
+  where the words matched in the text are letter-spaced (hold four or more words of one
+  character in a row): a heading printed letter-spaced comes out of ``pdftotext`` with a space
+  between its letters ("R o u t e B o o k"), and a quote gives it as it reads ("Route Book").
+  A quote that splits or joins words elsewhere still fails ("self assess" for "selfassess").
+  The summary names every quote found this way;
 * for each word counted (``occurrences``), the file's text must contain it exactly as many times
   as recorded;
 * each absence (``absences``: a source whose words a reader found missing from the file, such as
@@ -44,6 +49,32 @@ def collapse(s: str) -> str:
 def unhyphen(s: str) -> str:
     """The collapsed text without hyphens, nor the spaces that follow them."""
     return re.sub(r"-\s*", "", s)
+
+
+LETTER_SPACED = re.compile(r"(?<!\S)\S(?: \S){3,}(?!\S)")
+
+
+class Unspaced:
+    """A text without hyphens (see ``unhyphen``), and the same without spaces, with the place in
+    the first of each character of the second."""
+
+    def __init__(self, text: str):
+        self.text = unhyphen(text)
+        self.pos = [i for i, c in enumerate(self.text) if c != " "]
+        self.flat = "".join(self.text[i] for i in self.pos)
+
+    def letter_spaced_match(self, quote: str) -> bool:
+        """The quote, without hyphens and spaces, occurs where the text is letter-spaced."""
+        q = re.sub(r"\s+", "", unhyphen(collapse(quote)))
+        if not q:
+            return False
+        start = self.flat.find(q)
+        while start != -1:
+            a, b = self.pos[start], self.pos[start + len(q) - 1] + 1
+            if LETTER_SPACED.search(self.text[a:b]):
+                return True
+            start = self.flat.find(q, start + 1)
+        return False
 
 
 def read_sums(path: Path) -> dict[str, str]:
@@ -87,13 +118,16 @@ def live_text_of(path: Path, cache: Path) -> str:
     return collapse(cached.read_text(encoding="utf-8"))
 
 
-def verify(data: dict, sources_dir: Path, cache: Path, require: bool) -> tuple[list[str], list[str]]:
-    """Return (problems, notes)."""
+def verify(data: dict, sources_dir: Path, cache: Path, require: bool,
+           spaced: list[str] | None = None) -> tuple[list[str], list[str]]:
+    """Return (problems, notes).  The quotes found only with spaces ignored are added to
+    ``spaced``, when given."""
     sums = read_sums(sources_dir / "SHA256SUMS")
     problems: list[str] = []
     notes: list[str] = []
     texts: dict[tuple[str, bool], str] = {}
     unhyphened: dict[tuple[str, bool], str] = {}
+    nospace: dict[tuple[str, bool], Unspaced] = {}
     checked_files: set[str] = set()
 
     def found(src: dict, where: str) -> bool | None:
@@ -117,7 +151,15 @@ def verify(data: dict, sources_dir: Path, cache: Path, require: bool) -> tuple[l
             return True
         if key not in unhyphened:
             unhyphened[key] = unhyphen(texts[key])
-        return unhyphen(collapse(quote)) in unhyphened[key]
+        if unhyphen(collapse(quote)) in unhyphened[key]:
+            return True
+        if key not in nospace:
+            nospace[key] = Unspaced(texts[key])
+        if nospace[key].letter_spaced_match(quote):
+            if spaced is not None:
+                spaced.append(f"{where}: {quote[:80]!r}")
+            return True
+        return False
 
     for src in data.get("sources", []):
         name, quote = src.get("file", ""), src.get("quote", "")
@@ -164,7 +206,8 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     data = json.loads(args.data.read_text(encoding="utf-8"))
-    problems, notes = verify(data, args.sources, args.cache, args.require)
+    spaced: list[str] = []
+    problems, notes = verify(data, args.sources, args.cache, args.require, spaced)
     quoted = [s for s in data.get("sources", []) if s.get("file")]
     absences = data.get("absences", [])
     absent = len({n.split(" (")[0] for n in notes})
@@ -173,6 +216,11 @@ def main(argv: list[str] | None = None) -> int:
     print(f"{len(quoted)} quotes from {len({s['file'] for s in quoted})} files"
           + (f", {len(absences)} absences" if absences else "")
           + f": {len(problems)} problems, {absent} files absent (not verified here)", file=sys.stderr)
+    if spaced:
+        print(f"{len(spaced)} quotes found only with spaces ignored (letter-spaced headings):",
+              file=sys.stderr)
+        for q in spaced:
+            print("  " + q, file=sys.stderr)
     return 1 if problems else 0
 
 

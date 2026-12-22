@@ -488,6 +488,59 @@ table of contents against the body: {lay["tocMismatches"]} differences. Referenc
 {build_annex(tel)}"""
 
 
+OPE_OP = {"replace": "replaced", "amend": "amended", "delete": "deleted"}
+
+
+def build_ope_section(ope: dict | None, coverage: dict[str, str] | None = None) -> str:
+    if not ope:
+        return ""
+    cov = (coverage or {}).get(ope["act"].get("celex", ""))
+    cov_link = f' What is translated, and what is not: <a href="coverage/{e(cov)}.html">coverage</a>.' if cov else ""
+    dated = "".join(
+        f'<tr><td>{e(d["place"])}</td><td>{e(fmt_date(d["date"]))}</td>'
+        f'<td>{"deleted by the act" if d["deleted"] else "set by the act"}</td><td><q>{e(d["quote"])}</q></td></tr>'
+        for d in ope["dated"])
+    inserted = "".join(
+        f'<tr><td>Article {e(i["article"])}</td><td>{e(i["kind"])}</td><td>{e(", ".join(i["bearers"]) or "-")}</td>'
+        f'<td>{e(fmt_date(i.get("deadline")))}</td><td><q>{e(i["quote"])}</q></td></tr>'
+        for i in ope["inserted"])
+    instr = "".join(
+        f'<tr><td>({i["no"]})</td><td>{e(", ".join(i["targets"]))}</td>'
+        f'<td>{e(OPE_OP[i["op"]])}{" (in part)" if i["part"] else ""}</td><td><q>{e(i["words"])}</q></td></tr>'
+        for i in ope["instructions"])
+    checks = "".join(
+        f'<tr><td>{e(c["by"])}</td><td>{e(c["point"])}</td><td>{"agrees" if c["agrees"] else "DIFFERS"}</td></tr>'
+        for c in ope["headingChecks"])
+    order = ", ".join(f"({a}) before ({b})" for a, b in ope["outOfOrder"]) or "none"
+    eis = ", ".join(str(n) for n in ope["europeanInstructionsInAppendixA"])
+    return f"""
+<h2>OPE TSI amendment: {act_cell(ope["act"])}</h2>
+<p>The amending act, read instruction by instruction in <a href="{lean_href("LeanTsiRailways/Specs/Ope.lean")}">
+<code>Specs.Ope</code></a>. Published on {e(fmt_date(ope["published"]))}; in force from
+{e(fmt_date(ope["entryIntoForce"]))}, the twentieth day after publication (Article 2). The OPE TSI itself,
+Implementing Regulation (EU) 2019/773, is not among the sources: only what the amendment says is checked.{cov_link}</p>
+<h3>Articles inserted into the OPE TSI (Article 1(1))</h3>
+<div class="scroll"><table><thead><tr><th>Article</th><th>Kind</th><th>Bearers</th><th>Deadline</th><th>Words read</th></tr></thead>
+<tbody>{inserted}</tbody></table></div>
+<h3>Dates</h3>
+<div class="scroll"><table><thead><tr><th>Where</th><th>Date</th><th>Effect</th><th>Words read</th></tr></thead>
+<tbody>{dated}</tbody></table></div>
+<h3>Amending instructions (Article 1(2) and the Annex)</h3>
+<p>{len(ope["instructions"])} instructions, numbered without a gap, generated from the text in
+<a href="{lean_href("LeanTsiRailways/Specs/Ope/Text.lean")}"><code>Specs.Ope.Text</code></a>. Out of order: {e(order)}.</p>
+<details><summary>All instructions</summary><div class="scroll"><table>
+<thead><tr><th>No</th><th>Point</th><th>Effect</th><th>Words read</th></tr></thead><tbody>{instr}</tbody></table></div></details>
+<h3>Headings as other texts cite them</h3>
+<table><thead><tr><th>Cited by</th><th>Point</th><th>Against the heading the amendment gives</th></tr></thead><tbody>{checks}</tbody></table>
+<h3>Cross-checks</h3>
+<ul>
+<li>Appendix A, as replaced: {ope["appendixAHeadings"]} headings, numbered without a gap or a duplicate.</li>
+<li>European Instructions cited in Appendix A: {e(eis)}, all among those that Appendix C2 sets out.</li>
+<li>RINF parameters cited: {ope["rinfParametersCited"]} distinct numbers, all among the {ope["rinfParametersDefined"]}
+parameters of the consolidated RINF Regulation.</li>
+</ul>"""
+
+
 def build_related(related: list[dict]) -> str:
     if not related:
         return ""
@@ -545,6 +598,7 @@ TEL TSI, and of the 2016 CCS TSI by the 2023 one, can be checked.</p>
 <tbody>{"".join(rows)}</tbody></table></div>
 {build_related(data.get("related", []))}
 {build_tel_section(data.get("tel"))}
+{build_ope_section(data.get("ope"), coverage)}
 <h2>Checks on the register</h2>
 <table><thead><tr><th>Statement</th><th>Theorem</th><th>Value</th></tr></thead><tbody>{checks}</tbody></table>
 <h2>Theorems</h2>

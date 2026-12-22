@@ -273,5 +273,107 @@
       "The CCS TSI repeals Regulation (EU) 2016/919: so says its own title as cited in footnote (28) of the TEL TSI, and the register.",
       "The intended reading is clear, and the footnote is not normative text, hence a minor flaw."
     ]
+  },
+  {
+    "id": "OPE-A2",
+    "tsi": "OPE",
+    "section": "Implementing Regulation (EU) 2023/1693, Annex, instructions (3)(b) and (7)",
+    "title": "The table of point 3.2 gives point 4.2.1.2 a heading other than the one the same act gives the point",
+    "kind": "minor",
+    "effect": "na",
+    "passage": "(b) table line 4.2.1.2 is replaced by: ‘4.2.1.2 Documentation for staff executing safety-critical tasks",
+    "lean": "LeanTsiRailways.Specs.Ope.opeA2_table_heading_of_4_2_1_2",
+    "earlier_reports": "Not checked for a corrigendum.",
+    "analysis": [
+      "Instruction (3)(b) replaces the line of point 4.2.1.2 in the table of point 3.2 with the heading “Documentation for staff executing safety-critical tasks” (page L 222/4). Instruction (7) replaces point 4.2.1.2 itself, with the heading “Information exchange between IMs and RUs, including information for staff executing safety-critical tasks” (page L 222/6). Both read on renderings of those pages.",
+      "The four other lines of the table whose point the act gives a heading (4.2.1.2.1, 4.2.1.2.3, 4.2.1.2.4 and 4.2.3.1) agree with it, case ignored.",
+      "The table only maps points of the OPE TSI to the essential requirements, so the point it means is clear, hence a minor flaw.",
+      "Not yet reviewed by a second reader, as the method requires before a flaw is confirmed."
+    ]
+  },
+  {
+    "id": "OPE-A3",
+    "tsi": "OPE",
+    "section": "Implementing Regulation (EU) 2023/1693, Article 1(1), footnote (*) of the inserted Article 5a",
+    "title": "The footnote that the inserted Article 5a gives cites the amending act with its title cut short",
+    "kind": "minor",
+    "effect": "na",
+    "passage": "(*) Commission Implementing Regulation (EU) 2023/1693 of 10 August 2023 amending Implementing Regulation (EU) 2019/773 on the technical specification for interoperability relating to the operation and traffic management subsystem of the rail (OJ L 222, 8.9.2023, p. 1).’;",
+    "lean": "LeanTsiRailways.Specs.Ope.opeA3_article5a_footnote_truncates_title",
+    "earlier_reports": "Not checked for a corrigendum.",
+    "analysis": [
+      "The title of Implementing Regulation (EU) 2023/1693, as printed on page L 222/1, ends “subsystem of the rail system within the European Union”. The footnote (*) that Article 1(1) puts in the OPE TSI ends “subsystem of the rail (OJ L 222, 8.9.2023, p. 1)”, without “system within the European Union”. Read on a rendering of page L 222/3.",
+      "The number, date and Official Journal reference identify the act without doubt, and the footnote is not normative text, hence a minor flaw. Because Article 1(1) inserts the footnote into the OPE TSI, the cut title would also be in any consolidated text of 2019/773.",
+      "Not yet reviewed by a second reader, as the method requires before a flaw is confirmed."
+    ]
+  },
+  {
+    "id": "OPE-A4",
+    "tsi": "OPE",
+    "section": "Implementing Regulation (EU) 2023/1693, Annex, instruction (53) (Appendix I)",
+    "title": "The text replacing Appendix I closes its quotation after point 1(k), so its part 2 reads as outside the new Appendix",
+    "kind": "minor",
+    "effect": "na",
+    "passage": "(k) Requirements on route knowledge under the national transposition of Directive 2007/59/EC’; 2. LIST OF OPEN POINTS",
+    "lean": "LeanTsiRailways.Specs.Ope.opeA4_appendix_i_quotation_closed_early",
+    "earlier_reports": "Not checked for a corrigendum.",
+    "analysis": [
+      "Instruction (53) replaces Appendix I with a text opened by ‘. That text closes the quotation, with ’;, three times: after point 1(k) (“Directive 2007/59/EC’;”), after point 2(c) (“Additional information’;”) and at its end, before instruction (54). Read on a rendering of page L 222/85.",
+      "Read as printed, the replacement text ends after point 1(k): part 2, “LIST OF OPEN POINTS”, and points 2(d) to 2(j) are then outside any quotation, and so not part of Appendix I. The intended reading, that the whole of parts 1 and 2 replaces Appendix I, is clear from the layout and from the closing mark at the end of instruction (53), hence a minor flaw.",
+      "The extractor reads each instruction up to the next one, so it finds both parts; the theorem checks the three closing marks in the quoted words.",
+      "Not yet reviewed by a second reader, as the method requires before a flaw is confirmed."
+    ]
+  },
+  {
+    "id": "OPE-A5",
+    "tsi": "OPE",
+    "section": "Implementing Regulation (EU) 2023/1693, Annex, instruction (16)(a), point 4.2.2.5.1(B)",
+    "title": "RINF parameter 1.1.1.3.4.2.2 is listed as “Minimum Input impedance”; the RINF Regulation calls it “Vehicle impedance”",
+    "kind": "minor",
+    "effect": "na",
+    "passage": "1.1.1.3.4.2.2. Minimum Input impedance",
+    "lean": "LeanTsiRailways.Specs.Ope.opeA5_parameter_1_1_1_3_4_2_2_named_differently",
+    "earlier_reports": "Not checked for a corrigendum.",
+    "analysis": [
+      "Point 4.2.2.5.1(B), as instruction (16)(a) puts it in place, lists the “new parameters” that the infrastructure manager provides “through other means” until RINF allows for hosting them, at the latest by 15 December 2026. It gives parameter 1.1.1.3.4.2.2 the name “Minimum Input impedance” (page L 222/10, read on a rendering).",
+      "The consolidated RINF Regulation (Implementing Regulation (EU) 2019/777 as amended by Implementing Regulation (EU) 2023/1694, which was adopted on the same day as 2023/1693) gives the parameter with that number the title “Vehicle impedance” (page 30 of the consolidated text, read on a rendering). A consolidated text has no legal effect: the title should be confirmed in 2023/1694 itself, which is not among the sources.",
+      "The number identifies the parameter, so the intended reading is clear, hence a minor flaw. Two other names in the list differ from the RINF titles by a word (“container” for “containers”, “access to the line” for “access the line”); they are recorded as observations, not as flaws.",
+      "Not yet reviewed by a second reader, as the method requires before a flaw is confirmed."
+    ]
+  },
+  {
+    "id": "TEL-16",
+    "tsi": "TEL",
+    "section": "Annex, Appendix A.2",
+    "title": "Appendix A.2 cites point 4.8.1 of the OPE TSI as “Additional information on infrastructure”; its heading is “Infrastructure”",
+    "kind": "minor",
+    "effect": "na",
+    "passage": "4.8.1 Additional information on infrastructure",
+    "lean": "LeanTsiRailways.Specs.Ope.tel16_appendix_a2_heading_of_ope_4_8_1",
+    "earlier_reports": "Not checked for a corrigendum.",
+    "analysis": [
+      "Appendix A.2 of the TEL TSI (page 73 of OJ L, 10.2.2026, read on a rendering) prints point 4.8.1 of the OPE TSI with the heading “Additional information on infrastructure”. Instruction (41) of Implementing Regulation (EU) 2023/1693 replaced point 4.8.1 with the heading “Infrastructure” (page L 222/15).",
+      "The two other points of Appendix A.2 whose heading 2023/1693 prints (4.2.3.1 and 4.2.1.2.2) agree with it.",
+      "The TEL TSI's heading may be the one of the original 2019 text, which is not among the sources. Of the acts in sources/, only 2023/1693 is known to amend 2019/773; an amendment after it that restored the longer heading would remove this flaw, and could not be seen here.",
+      "The point number identifies the provision, hence a minor flaw.",
+      "Not yet reviewed by a second reader, as the method requires before a flaw is confirmed."
+    ]
+  },
+  {
+    "id": "CCS-A1",
+    "tsi": "CCS",
+    "section": "Implementing Regulation (EU) 2026/693, Annex I, point 4.3.1, footnote (1)",
+    "title": "The CCS TSI cites the OPE TSI as “repealing Decision”, without the number of the decision",
+    "kind": "minor",
+    "effect": "na",
+    "passage": "In accordance with Commission Implementing Regulation (EU) 2019/773 of 16 May 2019 on the technical specification for interoperability relating to the operation and traffic management subsystem of the rail system within the European Union and repealing Decision (OJ L 139 I, 27.5.2019, p. 5).",
+    "lean": "LeanTsiRailways.Specs.Ope.ccsA1_citation_of_ope_omits_repealed_decision",
+    "earlier_reports": "Not checked for a corrigendum.",
+    "analysis": [
+      "Footnote (1) of point 4.3.1 of Annex I to the CCS TSI, as Implementing Regulation (EU) 2026/693 prints it (page 32, read on a rendering), ends the title of the OPE TSI with “and repealing Decision (OJ L 139 I, 27.5.2019, p. 5)”.",
+      "The title of the OPE TSI ends “and repealing Decision 2012/757/EU”, as the TEL TSI, footnote (2) of 2023/1693 and footnote (17) of the capacity regulation (EU) 2026/1184 print it.",
+      "The number, date and Official Journal reference identify the act, and the footnote is not normative text, hence a minor flaw.",
+      "Not yet reviewed by a second reader, as the method requires before a flaw is confirmed."
+    ]
   }
 ]

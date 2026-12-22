@@ -189,6 +189,39 @@ class Helpers(unittest.TestCase):
         self.assertIn("FAIL", bs.build_annex(tel))
         self.assertEqual(bs.build_annex({}), "")
 
+    def test_ope_section(self):
+        act = {"short": "(EU) 2099/1", "url": "https://example.org/act"}
+        ope = {"act": act, "published": "2099-01-01", "entryIntoForce": "2099-01-21",
+               "dated": [{"place": "Article 5a", "date": "2099-06-30", "deleted": False, "quote": "By <30 June>"},
+                         {"place": "point 7.1", "date": "2098-01-01", "deleted": True, "quote": "Fixture & old"}],
+               "inserted": [{"article": "5a", "kind": "obligation", "bearers": ["Member State"],
+                             "deadline": "2099-06-30", "quote": "each Member State shall notify"}],
+               "instructions": [{"no": 1, "op": "replace", "targets": ["1.3"], "part": False,
+                                 "words": "point 1.3 is replaced by the following:"},
+                                {"no": 2, "op": "delete", "targets": ["4.2"], "part": True,
+                                 "words": "in point 4.2, the <second> paragraph is deleted;"}],
+               "headingChecks": [{"by": "Table of point 3.2", "point": "4.2.1.2", "agrees": False}],
+               "appendixAHeadings": 3, "europeanInstructionsInAppendixA": [1, 2],
+               "rinfParametersCited": 4, "rinfParametersDefined": 9, "outOfOrder": [[2, 1]]}
+        html = bs.build_ope_section(ope)
+        self.assertIn("21 January 2099", html)
+        self.assertIn("By &lt;30 June&gt;", html)
+        self.assertIn("deleted by the act", html)
+        self.assertIn("deleted (in part)", html)
+        self.assertIn("the &lt;second&gt; paragraph", html)
+        self.assertIn("<td>DIFFERS</td>", html)
+        self.assertIn("Out of order: (2) before (1).", html)
+        self.assertIn("2 instructions", html)
+        checker = Balanced()
+        checker.feed(html)
+        self.assertEqual(checker.errors, [])
+        self.assertNotIn("coverage/", html)
+        act["celex"] = "32099R0001"
+        self.assertIn('href="coverage/amend.html"', bs.build_ope_section(ope, {"32099R0001": "amend"}))
+        ope["outOfOrder"] = []
+        self.assertIn("Out of order: none.", bs.build_ope_section(ope))
+        self.assertEqual(bs.build_ope_section(None), "")
+
     def test_fmt_date(self):
         self.assertEqual(bs.fmt_date("2026-02-06"), "6 February 2026")
         self.assertEqual(bs.fmt_date(None), "date not recorded")
